@@ -10,6 +10,9 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 - [M1][FR-6][FR-11] Implemented `AttentionQueue` (scratch-built binary min-heap + index map) ranking `CONFLICT` > `AWAITING_DECISION` > `ERROR` > `RUNNING` with heapify counters in `internal/dsa/attention_queue.go` and `internal/dsa/attention_queue_test.go`.
 - [M1][FR-3][FR-6][FR-11] Implemented fixed-capacity `RingBuffer` (default 2,000 lines) with O(1) append/read and eviction counters in `internal/dsa/ring_buffer.go` and `internal/dsa/ring_buffer_test.go`.
 - [M1][FR-7][FR-11] Implemented `CollisionGuard` (normalized `(working_dir, command_signature)` + port hash maps) with prevented/bypassed collision telemetry in `internal/dsa/collision_guard.go` and `internal/dsa/collision_guard_test.go`.
+- [M1][FR-8][FR-11] Implemented `CommandTrie` (prefix tree + Stage-2 subsequence & bounded Damerau-Levenshtein fuzzy matcher, dynamic task replacement, branch pruning, and lookup counters) in `internal/dsa/command_trie.go` and `internal/dsa/command_trie_test.go`.
+- [M1][FR-13][FR-11] Implemented `TaskDAG` (adjacency-list DAG with Kahn's topological sort, parallel execution waves, and DFS cycle detection) plus unified `AllDSAStats` snapshot in `internal/dsa/task_dag.go`, `internal/dsa/task_dag_test.go`, and `internal/dsa/stats.go`.
+- [M1] Passed Milestone 1 Gate: `go test -v -race -cover ./internal/dsa/...` (17/17 tests PASS, 86.8% coverage).
 
 ### Sprint 0 — Toolchain & Repository Bootstrap
 #### Added
