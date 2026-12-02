@@ -4,6 +4,13 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
+### Milestone 1 — Core Data Structures (`/internal/dsa/`)
+#### Added
+- [M1][FR-3][FR-11] Implemented `ProcessStack` (doubly linked list + ID/PID hash maps) with O(1) insert/delete/lookup/promote and live counters in `internal/dsa/process_stack.go` and `internal/dsa/process_stack_test.go`.
+- [M1][FR-6][FR-11] Implemented `AttentionQueue` (scratch-built binary min-heap + index map) ranking `CONFLICT` > `AWAITING_DECISION` > `ERROR` > `RUNNING` with heapify counters in `internal/dsa/attention_queue.go` and `internal/dsa/attention_queue_test.go`.
+- [M1][FR-3][FR-6][FR-11] Implemented fixed-capacity `RingBuffer` (default 2,000 lines) with O(1) append/read and eviction counters in `internal/dsa/ring_buffer.go` and `internal/dsa/ring_buffer_test.go`.
+- [M1][FR-7][FR-11] Implemented `CollisionGuard` (normalized `(working_dir, command_signature)` + port hash maps) with prevented/bypassed collision telemetry in `internal/dsa/collision_guard.go` and `internal/dsa/collision_guard_test.go`.
+
 ### Sprint 0 — Toolchain & Repository Bootstrap
 #### Added
 - [Docs] Authored iterative sprint implementation plan (`Sprint 0` – `Sprint 8`) mapping Milestones `M1`–`M5`, `FR-1`–`FR-17`, all 6 `/internal/dsa/` modules, and Section 6 NFRs in `docs/SPRINTS.md`.

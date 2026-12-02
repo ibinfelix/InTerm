@@ -434,8 +434,8 @@ Update this table at the end of every sprint immediately after its Exit Gate pas
 
 | Sprint | Milestone | Scope Summary | Status | Exit Gate Verified | Commit |
 | :---: | :---: | :--- | :---: | :---: | :---: |
-| **Sprint 0** | Pre-M1 | Toolchain (`go`, `wails3`), `go.mod`, `.gitignore`, baseline commit | `Done` | [x] | Baseline |
-| **Sprint 1** | M1A | `ProcessStack`, `AttentionQueue`, `RingBuffer`, `CollisionGuard` + tests | `Not Started` | [ ] | — |
+| **Sprint 0** | Pre-M1 | Toolchain (`go`, `wails3`), `go.mod`, `.gitignore`, baseline commit | `Done` | [x] | `b3a7ace` |
+| **Sprint 1** | M1A | `ProcessStack`, `AttentionQueue`, `RingBuffer`, `CollisionGuard` + tests | `Done` | [x] | Sprint 1 |
 | **Sprint 2** | M1B | `CommandTrie` (prefix+fuzzy), `TaskDAG` + **M1 Gate** | `Not Started` | [ ] | — |
 | **Sprint 3** | M2 | Wails v3 shell, ConPTY (`pwsh`/fallback), 16ms batcher, `xterm.js`, Blended Dock | `Not Started` | [ ] | — |
 | **Sprint 4** | M3A | Auto-stack (`1500ms`/keywords/`Ctrl+Enter`), `terminalPool.ts`, Top Bar pills | `Not Started` | [ ] | — |
