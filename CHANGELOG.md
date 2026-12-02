@@ -4,6 +4,14 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
+### Milestone 4 — AI Decisions, Collision Guardrails, Fuzzy Autocomplete & Live DSA Inspector
+#### Added
+- [M4][FR-6] Implemented ANSI-stripped `RingBuffer` tail scanner for interactive AI decision prompts (`[y/N]`, `(yes/no)`, `Approve`, `Allow`, `Press Enter`, idle-after-question heuristic), error cues, and listening ports (`localhost:XXXX`, `Listening on :XXXX`) wired to `AttentionQueue`, Top Bar amber/red pulses, and `Alt+D` drawer focus in `internal/manager/scanner.go`, `internal/manager/manager.go`, and `frontend/src/main.ts`.
+- [M4][FR-7] Wired `CollisionGuard` pre-spawn command & listening-port checks to a frosted-glass decision toast (`[Focus Existing]`, `[Restart Existing]`, `[Run Anyway]`) in `internal/manager/manager.go` and `frontend/src/main.ts`.
+- [M4][FR-8][FR-2] Added `%APPDATA%/InTerm/history.json` persistence (`internal/manager/history.go`) and upgraded `frontend/src/commandDock.ts` with inline exact-prefix ghost-text (`Tab` / `Right Arrow`) and a 5-item upward-expanding fuzzy suggestion popover with matched-character highlighting (`Ctrl+N` / `Ctrl+P`).
+- [M4][FR-11] Built read-only Live DSA Inspector modal (`Ctrl+Shift+I`, `:stats`, or top-bar `DSA` button) displaying live 500ms metrics from all six `/internal/dsa/` modules in `frontend/src/statsModal.ts`.
+- [M4] Passed Milestone 4 Gate: Vite/TypeScript build, `go test -v -race -count=1 ./internal/...` (26/26 tests PASS), and `build/bin/InTerm.exe` build.
+
 ### Milestone 3 — Process Stack, Glass Drawer & Safe Exit
 #### Added
 - [M3][FR-3] Implemented 3-trigger auto-stacking (`1500ms` configurable grace timer, `0ms` instant-stack keywords, `Ctrl+Enter` manual stack), per-process `RingBuffer` line ingestion, `terminalPool.ts` persistent `xterm.js` DOM re-parenting, and `topBar.ts` liquid glass pills in `internal/manager/manager.go`, `internal/manager/types.go`, `internal/manager/manager_test.go`, `frontend/src/terminalPool.ts`, and `frontend/src/topBar.ts`.

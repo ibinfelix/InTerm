@@ -14,21 +14,24 @@ import (
 )
 
 type managedProc struct {
-	id         string
-	command    string
-	label      string
-	cwd        string
-	session    *pty.Session
-	ring       *dsa.RingBuffer
-	rawReplay  strings.Builder
-	partial    string
-	stacked    bool
-	exited     bool
-	dismissed  bool
-	urgency    dsa.AttentionPriority
-	reason     string
-	timer      *time.Timer
-	mu         sync.Mutex
+	id           string
+	command      string
+	label        string
+	cwd          string
+	session      *pty.Session
+	ring         *dsa.RingBuffer
+	rawReplay    strings.Builder
+	partial      string
+	stacked      bool
+	exited       bool
+	dismissed    bool
+	port         int
+	urgency      dsa.AttentionPriority
+	reason       string
+	lastOutputAt time.Time
+	timer        *time.Timer
+	idleTimer    *time.Timer
+	mu           sync.Mutex
 }
 
 // Manager orchestrates ConPTY sessions, all six /internal/dsa/ structures,
@@ -41,6 +44,7 @@ type Manager struct {
 	emit         EventEmitter
 	quitFn       func()
 	settings     Settings
+	historyStore *HistoryStore
 	allowExit    atomic.Bool
 
 	activeFg  *managedProc
@@ -77,12 +81,13 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		emit = func(string, any) {}
 	}
 
-	return &Manager{
+	mgr := &Manager{
 		cwd:            cwd,
 		workspaceTag:   filepath.Base(cwd),
 		shell:          shell,
 		emit:           emit,
 		settings:       DefaultSettings(),
+		historyStore:   NewHistoryStore(""),
 		procs:          make(map[string]*managedProc),
 		cols:           120,
 		rows:           30,
@@ -91,7 +96,18 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		CommandTrie:    dsa.NewCommandTrie(),
 		CollisionGuard: dsa.NewCollisionGuard(),
 		TaskDAG:        dsa.NewTaskDAG(),
-	}, nil
+	}
+
+	// Restore persisted history into CommandTrie (FR-8)
+	if entries, err := mgr.historyStore.Load(); err == nil {
+		// Load oldest -> newest into history nav slice
+		for i := len(entries) - 1; i >= 0; i-- {
+			mgr.CommandTrie.LoadEntry(entries[i])
+			mgr.history = append(mgr.history, entries[i].Command)
+		}
+	}
+
+	return mgr, nil
 }
 
 // SetEmitter attaches or replaces the Wails event emitter.
@@ -181,9 +197,28 @@ func (m *Manager) MatchesInstantStackKeyword(command string) bool {
 	return false
 }
 
-// ExecuteCommand handles commands submitted from the Blended Pinned Command Dock (FR-2, FR-3).
+// ExecuteCommand handles commands submitted from the Blended Pinned Command Dock (FR-2, FR-3, FR-7, FR-11).
 func (m *Manager) ExecuteCommand(command string, forceStack bool) ExecuteResult {
 	return m.executeCommandInternal(command, forceStack, "", "", false)
+}
+
+// ExecuteCommandBypassCollision executes a command after user explicitly picks [Run Anyway] (FR-7).
+func (m *Manager) ExecuteCommandBypassCollision(command string, forceStack bool) ExecuteResult {
+	m.CollisionGuard.RecordBypass()
+	return m.executeCommandInternal(command, forceStack, "", "", true)
+}
+
+// SearchCommands queries CommandTrie (exact prefix -> fuzzy fallback) for FR-2 & FR-8.
+func (m *Manager) SearchCommands(query string, limit int) dsa.SearchResult {
+	return m.CommandTrie.Search(query, limit)
+}
+
+// GetHighestPriorityProcessID peeks the top urgency item from AttentionQueue for Alt+D (FR-6).
+func (m *Manager) GetHighestPriorityProcessID() string {
+	if item, ok := m.AttentionQueue.Peek(); ok {
+		return item.ProcessID
+	}
+	return ""
 }
 
 func (m *Manager) executeCommandInternal(command string, forceStack bool, customLabel string, customCwd string, bypassCollision bool) ExecuteResult {
@@ -192,9 +227,16 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		return ExecuteResult{Started: false}
 	}
 
+	// FR-11 :stats alias toggles Live DSA Inspector modal
+	if strings.EqualFold(trimmed, ":stats") {
+		m.mu.RLock()
+		emit := m.emit
+		m.mu.RUnlock()
+		emit("ui:toggle_stats", map[string]bool{"toggle": true})
+		return ExecuteResult{Started: true}
+	}
+
 	m.mu.Lock()
-	m.history = append(m.history, trimmed)
-	m.CommandTrie.Insert(trimmed, dsa.SourceHistory, 1)
 	cwd := m.cwd
 	if customCwd != "" {
 		cwd = customCwd
@@ -209,6 +251,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 	// Built-in directory change (only for foreground prompt commands)
 	if !forceStack && customCwd == "" {
 		if nextDir, isCD := m.tryResolveCD(trimmed, cwd); isCD {
+			m.recordHistory(trimmed)
 			emit("pty:output", OutputPayload{
 				TargetID: "main",
 				Data:     fmt.Sprintf("\r\n\x1b[38;5;81m❯\x1b[0m \x1b[1m%s\x1b[0m\r\n", trimmed),
@@ -231,6 +274,28 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 			return ExecuteResult{Started: true}
 		}
 	}
+
+	// FR-7 Collision Guardrail pre-spawn check
+	if !bypassCollision {
+		if match, conflict := m.CollisionGuard.CheckCommand(cwd, trimmed); conflict {
+			existingLabel := trimmed
+			if existing, ok := m.ProcessStack.Get(match.ExistingProcessID); ok {
+				existingLabel = existing.Label
+			}
+			emit("collision:detected", map[string]any{
+				"command":       trimmed,
+				"forceStack":    forceStack,
+				"match":         match,
+				"existingLabel": existingLabel,
+			})
+			return ExecuteResult{
+				Started:   false,
+				Collision: &match,
+			}
+		}
+	}
+
+	m.recordHistory(trimmed)
 
 	instantStack := forceStack || m.MatchesInstantStackKeyword(trimmed)
 	label := customLabel
@@ -379,8 +444,24 @@ func (m *Manager) handleChunk(mp *managedProc, data []byte) {
 		mp.ring.AppendLines(lines[:len(lines)-1])
 	}
 	mp.partial = lines[len(lines)-1]
+	mp.lastOutputAt = time.Now()
 	isStacked := mp.stacked
+	isExited := mp.exited
+
+	// Reset idle-after-question timer for FR-6 interactive AI agent detection
+	if mp.idleTimer != nil {
+		mp.idleTimer.Stop()
+	}
+	if isStacked && !isExited {
+		mp.idleTimer = time.AfterFunc(1800*time.Millisecond, func() {
+			m.scanAndNotify(mp, true)
+		})
+	}
 	mp.mu.Unlock()
+
+	if isStacked && !isExited {
+		m.scanAndNotify(mp, false)
+	}
 
 	m.mu.RLock()
 	emit := m.emit
@@ -396,12 +477,103 @@ func (m *Manager) handleChunk(mp *managedProc, data []byte) {
 	})
 }
 
+func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
+	mp.mu.Lock()
+	if !mp.stacked || mp.exited || mp.dismissed {
+		mp.mu.Unlock()
+		return
+	}
+	tail := mp.ring.Tail(12)
+	partial := mp.partial
+	oldPort := mp.port
+	oldUrgency := mp.urgency
+	oldReason := mp.reason
+	mp.mu.Unlock()
+
+	scan := ScanProcessTail(tail, partial, idleAfterOutput)
+	newPort := oldPort
+	newUrgency := oldUrgency
+	newReason := oldReason
+	changed := false
+
+	if scan.DetectedPort > 0 && scan.DetectedPort != oldPort {
+		newPort = scan.DetectedPort
+		changed = true
+		if match, conflict := m.CollisionGuard.CheckPort(newPort, mp.id); conflict {
+			newUrgency = dsa.PriorityConflict
+			newReason = fmt.Sprintf("port :%d conflicts with %s", newPort, match.ExistingProcessID)
+		} else {
+			m.CollisionGuard.RegisterPort(mp.id, newPort)
+		}
+		_ = m.ProcessStack.Update(mp.id, func(p *dsa.ProcessInfo) {
+			p.Port = newPort
+		})
+	}
+
+	if scan.NeedsAttention && scan.Urgency < newUrgency {
+		newUrgency = scan.Urgency
+		newReason = scan.Reason
+		changed = true
+	}
+
+	if !changed {
+		return
+	}
+
+	mp.mu.Lock()
+	mp.port = newPort
+	mp.urgency = newUrgency
+	mp.reason = newReason
+	mp.mu.Unlock()
+
+	m.AttentionQueue.PushOrUpdate(dsa.AttentionItem{
+		ProcessID: mp.id,
+		Label:     mp.label,
+		Priority:  newUrgency,
+		Reason:    newReason,
+	})
+
+	info, ok := m.ProcessStack.Get(mp.id)
+	if !ok {
+		return
+	}
+	m.mu.RLock()
+	emit := m.emit
+	m.mu.RUnlock()
+	emit("process:updated", ProcessStatePayload{
+		Process:       info,
+		Urgency:       newUrgency.String(),
+		UrgencyReason: newReason,
+	})
+}
+
+func (m *Manager) recordHistory(cmd string) {
+	m.mu.Lock()
+	if len(m.history) == 0 || m.history[len(m.history)-1] != cmd {
+		m.history = append(m.history, cmd)
+	}
+	store := m.historyStore
+	m.mu.Unlock()
+
+	m.CommandTrie.Insert(cmd, dsa.SourceHistory, 1)
+	if store != nil {
+		entries := m.CommandTrie.ExportHistory()
+		go func() {
+			_ = store.Save(entries)
+		}()
+	}
+}
+
 func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Duration) {
 	mp.mu.Lock()
 	mp.exited = true
 	if mp.timer != nil {
 		mp.timer.Stop()
 		mp.timer = nil
+	}
+	if mp.idleTimer != nil {
+		mp.idleTimer.Stop()
+		mp.idleTimer = nil
 	}
 	if mp.partial != "" {
 		mp.ring.Append(mp.partial)
@@ -506,7 +678,30 @@ func (m *Manager) SendInput(targetID, data string) error {
 	}
 	mp.mu.Lock()
 	sess := mp.session
+	clearDecision := targetID != "main" && mp.urgency == dsa.PriorityAwaitingDecision && strings.ContainsAny(data, "\r\n")
+	if clearDecision {
+		mp.urgency = dsa.PriorityRunning
+		mp.reason = ""
+	}
 	mp.mu.Unlock()
+
+	if clearDecision {
+		m.AttentionQueue.PushOrUpdate(dsa.AttentionItem{
+			ProcessID: mp.id,
+			Label:     mp.label,
+			Priority:  dsa.PriorityRunning,
+		})
+		if info, ok := m.ProcessStack.Get(mp.id); ok {
+			m.mu.RLock()
+			emit := m.emit
+			m.mu.RUnlock()
+			emit("process:updated", ProcessStatePayload{
+				Process: info,
+				Urgency: dsa.PriorityRunning.String(),
+			})
+		}
+	}
+
 	if sess == nil {
 		return nil
 	}
@@ -596,6 +791,10 @@ func (m *Manager) DismissProcess(processID string) bool {
 		if mp.timer != nil {
 			mp.timer.Stop()
 			mp.timer = nil
+		}
+		if mp.idleTimer != nil {
+			mp.idleTimer.Stop()
+			mp.idleTimer = nil
 		}
 		mp.mu.Unlock()
 		delete(m.procs, processID)
@@ -716,6 +915,9 @@ func (m *Manager) Shutdown() {
 		mp.mu.Lock()
 		if mp.timer != nil {
 			mp.timer.Stop()
+		}
+		if mp.idleTimer != nil {
+			mp.idleTimer.Stop()
 		}
 		if mp.session != nil && !mp.exited {
 			sessions = append(sessions, mp.session)

@@ -37,17 +37,106 @@ export interface Settings {
   windowBackdrop: "acrylic" | "mica" | "solid";
 }
 
+export interface CollisionMatch {
+  kind: "COMMAND" | "PORT";
+  existingProcessId: string;
+  key?: string;
+  port?: number;
+}
+
+export interface CollisionDetectedPayload {
+  command: string;
+  forceStack: boolean;
+  match: CollisionMatch;
+  existingLabel: string;
+}
+
 export interface ExecuteResult {
   started: boolean;
   stacked: boolean;
   processId?: string;
-  collision?: {
-    kind: "COMMAND" | "PORT";
-    existingProcessId: string;
-    key?: string;
-    port?: number;
-  };
+  collision?: CollisionMatch;
   error?: string;
+}
+
+export interface CommandSuggestion {
+  command: string;
+  source: "history" | "task";
+  frequency: number;
+  score: number;
+  isPrefix: boolean;
+  matchedIndices: number[];
+}
+
+export interface SearchResult {
+  mode: "none" | "prefix" | "fuzzy";
+  ghostText: string;
+  suggestions: CommandSuggestion[];
+  steps: number;
+}
+
+export interface AllDSAStats {
+  processStack: {
+    activeCount: number;
+    runningCount: number;
+    traversalOrder: string[];
+    totalInserts: number;
+    totalDeletes: number;
+    totalLookups: number;
+    totalPromotions: number;
+  };
+  attentionQueue: {
+    size: number;
+    topItems: Array<{
+      processId: string;
+      label: string;
+      priority: number;
+      state: string;
+      reason?: string;
+    }>;
+    totalPushes: number;
+    totalPops: number;
+    totalUpdates: number;
+    totalHeapifies: number;
+  };
+  commandTrie: {
+    nodeCount: number;
+    entryCount: number;
+    lastQueryMode: string;
+    lastLookupSteps: number;
+    totalQueries: number;
+    totalPrefixHits: number;
+    totalFuzzyHits: number;
+  };
+  ringBuffers: Record<
+    string,
+    {
+      capacity: number;
+      length: number;
+      fillPercent: number;
+      totalAppended: number;
+      totalEvicted: number;
+      totalReads: number;
+    }
+  >;
+  totalRingBufferEvicted: number;
+  collisionGuard: {
+    activeKeys: number;
+    activePorts: number;
+    trackedKeys: string[];
+    trackedPorts: number[];
+    totalChecks: number;
+    preventedCollisions: number;
+    bypassedCollisions: number;
+  };
+  taskDag: {
+    taskCount: number;
+    edgeCount: number;
+    lastSortOrder: string[];
+    cycleStatus: string;
+    cyclePath?: string[];
+    totalCycleChecks: number;
+  };
 }
 
 export interface InitState {
@@ -86,6 +175,13 @@ export const api = {
   getInitState: (): Promise<InitState> => Call.ByName(`${SVC}.GetInitState`),
   executeCommand: (command: string, forceStack = false): Promise<ExecuteResult> =>
     Call.ByName(`${SVC}.ExecuteCommand`, command, forceStack),
+  executeCommandBypassCollision: (command: string, forceStack = false): Promise<ExecuteResult> =>
+    Call.ByName(`${SVC}.ExecuteCommandBypassCollision`, command, forceStack),
+  searchCommands: (query: string, limit = 5): Promise<SearchResult> =>
+    Call.ByName(`${SVC}.SearchCommands`, query, limit),
+  getHighestPriorityProcessID: (): Promise<string> =>
+    Call.ByName(`${SVC}.GetHighestPriorityProcessID`),
+  getDSAStats: (): Promise<AllDSAStats> => Call.ByName(`${SVC}.GetDSAStats`),
   sendInput: (targetId: string, data: string): Promise<void> =>
     Call.ByName(`${SVC}.SendInput`, targetId, data),
   resize: (targetId: string, cols: number, rows: number): Promise<void> =>

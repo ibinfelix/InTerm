@@ -5,6 +5,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import {
   api,
+  type CollisionDetectedPayload,
   type ConfirmExitPayload,
   type OutputPayload,
   type ProcessStatePayload,
@@ -13,6 +14,7 @@ import { CommandDock } from "./commandDock";
 import { TerminalPool } from "./terminalPool";
 import { TopBar } from "./topBar";
 import { GlassDrawer } from "./drawer";
+import { StatsModal } from "./statsModal";
 
 function isGlobalShortcut(e: KeyboardEvent): boolean {
   if (e.key === "Escape") return true;
@@ -33,6 +35,7 @@ async function bootstrap(): Promise<void> {
   const hostEl = document.getElementById("main-terminal-host") as HTMLDivElement;
   const cwdBadge = document.getElementById("cwd-badge") as HTMLSpanElement;
   const exitModal = document.getElementById("exit-modal") as HTMLDivElement;
+  const collisionToast = document.getElementById("collision-toast") as HTMLDivElement;
 
   // Transparent xterm.js main viewport (SRS Section 2)
   const mainTerm = new Terminal({
@@ -107,11 +110,12 @@ async function bootstrap(): Promise<void> {
     await api.killOrDismissProcess(processId);
   };
 
-  // Blended Pinned Command Dock (FR-2)
+  // Blended Pinned Command Dock with CommandTrie ghost-text & fuzzy popover (FR-2, FR-8)
   const dock = new CommandDock({
     onSubmit: (command, forceStack) => {
       void api.executeCommand(command, forceStack);
     },
+    onQueryAutocomplete: (query) => api.searchCommands(query, 5),
     onInterrupt: () => {
       void api.sendInput("main", "\x03");
     },
@@ -131,6 +135,46 @@ async function bootstrap(): Promise<void> {
       dock.focus();
     },
   });
+
+  // Live DSA Inspector Modal (FR-11: Ctrl+Shift+I or :stats)
+  const statsModal = new StatsModal(
+    () => api.getDSAStats(),
+    () => dock.focus(),
+  );
+
+  // Collision Guard Frosted Decision Toast (FR-7)
+  const hideCollisionToast = () => {
+    collisionToast.classList.add("hidden");
+    collisionToast.innerHTML = "";
+  };
+
+  const showCollisionToast = (payload: CollisionDetectedPayload) => {
+    collisionToast.innerHTML = `
+      <div class="toast-title">⚠ Collision Detected (${escapeHTML(payload.match.kind)})</div>
+      <div class="toast-body">
+        Already active: <strong>${escapeHTML(payload.existingLabel || payload.command)}</strong>
+      </div>
+      <div class="toast-actions">
+        <button id="col-focus" class="glass-btn glass-btn-primary">Focus Existing</button>
+        <button id="col-restart" class="glass-btn">Restart Existing</button>
+        <button id="col-run" class="glass-btn glass-btn-danger">Run Anyway</button>
+      </div>
+    `;
+    collisionToast.classList.remove("hidden");
+
+    document.getElementById("col-focus")?.addEventListener("click", () => {
+      hideCollisionToast();
+      focusProcess(payload.match.existingProcessId);
+    });
+    document.getElementById("col-restart")?.addEventListener("click", () => {
+      hideCollisionToast();
+      void restartProcess(payload.match.existingProcessId);
+    });
+    document.getElementById("col-run")?.addEventListener("click", () => {
+      hideCollisionToast();
+      void api.executeCommandBypassCollision(payload.command, payload.forceStack);
+    });
+  };
 
   // Safe Exit Confirmation Modal (FR-10)
   const showExitModal = (payload: ConfirmExitPayload) => {
@@ -178,11 +222,29 @@ async function bootstrap(): Promise<void> {
           dock.focus();
           return;
         }
+        if (statsModal.isOpen()) {
+          e.preventDefault();
+          statsModal.close();
+          return;
+        }
+        if (!collisionToast.classList.contains("hidden")) {
+          e.preventDefault();
+          hideCollisionToast();
+          dock.focus();
+          return;
+        }
         if (drawer.isOpen()) {
           e.preventDefault();
           drawer.close();
           return;
         }
+      }
+
+      // Ctrl+Shift+I: Toggle Live DSA Inspector (FR-11)
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        statsModal.toggle();
+        return;
       }
 
       if (e.ctrlKey && e.key === "Tab") {
@@ -194,6 +256,14 @@ async function bootstrap(): Promise<void> {
 
       if (e.altKey) {
         const key = e.key.toLowerCase();
+        // Alt+D: Slide down highest-priority process from AttentionQueue (FR-6)
+        if (key === "d") {
+          e.preventDefault();
+          void api.getHighestPriorityProcessID().then((topId) => {
+            if (topId) focusProcess(topId);
+          });
+          return;
+        }
         if (key >= "1" && key <= "9") {
           e.preventDefault();
           const item = topBar.getByPosition(Number(key));
@@ -221,7 +291,8 @@ async function bootstrap(): Promise<void> {
     true,
   );
 
-  // Frameless window controls
+  // Top bar & frameless window controls
+  document.getElementById("btn-stats")?.addEventListener("click", () => statsModal.toggle());
   document.getElementById("btn-min")?.addEventListener("click", () => void api.minimize());
   document.getElementById("btn-max")?.addEventListener("click", () => void api.toggleMaximize());
   document.getElementById("btn-close")?.addEventListener("click", () => void api.closeWindow());
@@ -267,6 +338,14 @@ async function bootstrap(): Promise<void> {
     }
     topBar.remove(payload.id);
     pool.dispose(payload.id);
+  });
+
+  api.on<CollisionDetectedPayload>("collision:detected", (payload) => {
+    if (payload?.match) showCollisionToast(payload);
+  });
+
+  api.on<{ toggle: boolean }>("ui:toggle_stats", () => {
+    statsModal.toggle();
   });
 
   api.on<ConfirmExitPayload>("app:confirm_exit", (payload) => {
