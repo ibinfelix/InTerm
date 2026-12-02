@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InTerm</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- 1. Frameless Top Chrome + Process Stack Bar (Section 3.2) -->
+      <header id="top-bar" class="top-bar glass-surface" style="--wails-draggable: drag; app-region: drag;">
+        <div class="top-bar-brand" style="--wails-draggable: drag; app-region: drag;">
+          <span class="brand-mark">❯</span>
+          <span class="brand-name">InTerm</span>
+        </div>
+        <div id="process-pills" class="process-pills" style="--wails-draggable: no-drag; app-region: no-drag;"></div>
+        <div class="window-controls" style="--wails-draggable: no-drag; app-region: no-drag;">
+          <button id="btn-stats" class="win-icon-btn" title="Live DSA Inspector (Ctrl+Shift+I)">DSA</button>
+          <button id="btn-min" class="win-btn" title="Minimize" aria-label="Minimize">─</button>
+          <button id="btn-max" class="win-btn" title="Maximize" aria-label="Maximize">□</button>
+          <button id="btn-close" class="win-btn win-btn-close" title="Close" aria-label="Close">✕</button>
+        </div>
+      </header>
+
+      <!-- 2. Main Output Viewport + Slide-Down Glass Drawer Host -->
+      <main id="viewport-stage" class="viewport-stage">
+        <div id="main-terminal-host" class="terminal-host"></div>
+
+        <!-- 5. Slide-Down Glass Overlay Drawer (upper 70% of viewport) -->
+        <section id="glass-drawer" class="glass-drawer glass-surface hidden" aria-hidden="true">
+          <div class="drawer-header">
+            <div class="drawer-title-group">
+              <span id="drawer-status-dot" class="status-dot"></span>
+              <span id="drawer-label" class="drawer-label"></span>
+              <span id="drawer-workspace-tag" class="pill-tag hidden"></span>
+              <span id="drawer-port-tag" class="pill-port hidden"></span>
+              <span id="drawer-elapsed" class="drawer-elapsed"></span>
+            </div>
+            <div class="drawer-actions">
+              <button id="drawer-restart" class="glass-btn" title="Restart Process (Alt+R)">↻ Restart</button>
+              <button id="drawer-kill" class="glass-btn glass-btn-danger" title="Kill / Dismiss (Alt+K)">✕ Kill</button>
+              <button id="drawer-close" class="glass-btn" title="Dismiss Drawer (Esc)">Esc</button>
+            </div>
+          </div>
+          <div id="drawer-terminal-host" class="drawer-terminal-host"></div>
+        </section>
+
+        <!-- Collision Guard Frosted Toast -->
+        <div id="collision-toast" class="collision-toast glass-surface hidden" role="alertdialog"></div>
+      </main>
+
+      <!-- 3. Workspace Status & Quick-Action Strip -->
+      <div id="workspace-strip" class="workspace-strip">
+        <div id="workspace-left" class="workspace-left">
+          <span id="cwd-badge" class="cwd-badge"></span>
+          <span id="git-badge" class="git-badge hidden"></span>
+        </div>
+        <div id="workspace-right" class="workspace-right">
+          <div id="quick-actions" class="quick-actions"></div>
+          <button id="btn-options" class="strip-btn" title="Options & Workspaces (Ctrl+Shift+W)">⚙ Workspaces</button>
+        </div>
+      </div>
+
+      <!-- 4. Blended Pinned Command Dock (flush bottom, hairline divider) -->
+      <footer id="command-dock" class="command-dock">
+        <div id="fuzzy-popover" class="fuzzy-popover glass-surface hidden" role="listbox"></div>
+        <div class="dock-input-row">
+          <span id="dock-chevron" class="dock-chevron">❯</span>
+          <div class="dock-input-wrap">
+            <div id="dock-ghost" class="dock-ghost" aria-hidden="true"></div>
+            <input
+              id="dock-input"
+              class="dock-input"
+              type="text"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="Run command (Enter: foreground · Ctrl+Enter: stack · task <label>)"
+            />
+          </div>
+          <span id="dock-hint" class="dock-hint">Enter</span>
+        </div>
+      </footer>
+
+      <!-- Frosted-Glass Modals: Options/Workspaces (FR-17), DSA Inspector (FR-11), Safe Exit (FR-10) -->
+      <div id="options-modal" class="modal-backdrop hidden"></div>
+      <div id="stats-modal" class="modal-backdrop hidden"></div>
+      <div id="exit-modal" class="modal-backdrop hidden"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -4,6 +4,12 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
+### Milestone 2 — Wails v3 Shell, ConPTY & Blended Command Dock
+#### Added
+- [M2][FR-1] Implemented PowerShell resolution (`pwsh.exe` with clean `powershell.exe` fallback), UTF-16LE `-EncodedCommand` ConPTY wrapper, 16ms/4KB batched output emitter, and Windows Job Object + `taskkill /T /F` process-tree killer foundation in `internal/pty/shell.go`, `internal/pty/batcher.go`, `internal/pty/killer_windows.go`, `internal/pty/session.go`, and `internal/pty/pty_test.go`.
+- [M2][FR-2] Bootstrapped Wails v3 (`v3.1.0`) frameless translucent Windows window (`Acrylic` backdrop, native drag region) in `main.go`, `internal/manager/manager.go`, `frontend/styles/glass.css`, `frontend/src/api.ts`, `frontend/src/commandDock.ts`, and `frontend/src/main.ts` with transparent `xterm.js` + `@xterm/addon-fit` and the Blended Pinned Command Dock.
+- [M2] Passed Milestone 2 Gate: Vite/TypeScript build, `go test -v -race ./internal/...`, and standalone `build/bin/InTerm.exe` compilation.
+
 ### Milestone 1 — Core Data Structures (`/internal/dsa/`)
 #### Added
 - [M1][FR-3][FR-11] Implemented `ProcessStack` (doubly linked list + ID/PID hash maps) with O(1) insert/delete/lookup/promote and live counters in `internal/dsa/process_stack.go` and `internal/dsa/process_stack_test.go`.
