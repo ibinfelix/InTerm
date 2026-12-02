@@ -7,14 +7,20 @@ import {
   api,
   type CollisionDetectedPayload,
   type ConfirmExitPayload,
+  type GitStatus,
   type OutputPayload,
   type ProcessStatePayload,
+  type Settings,
+  type WorkspaceBookmark,
+  type WorkspaceState,
 } from "./api";
 import { CommandDock } from "./commandDock";
 import { TerminalPool } from "./terminalPool";
 import { TopBar } from "./topBar";
 import { GlassDrawer } from "./drawer";
 import { StatsModal } from "./statsModal";
+import { WorkspaceBar } from "./workspaceBar";
+import { OptionsMenu } from "./optionsMenu";
 
 function isGlobalShortcut(e: KeyboardEvent): boolean {
   if (e.key === "Escape") return true;
@@ -31,9 +37,16 @@ function isGlobalShortcut(e: KeyboardEvent): boolean {
   return false;
 }
 
+function applyBackdropClass(mode: Settings["windowBackdrop"]): void {
+  if (mode === "solid") {
+    document.body.dataset.backdrop = "solid";
+  } else {
+    delete document.body.dataset.backdrop;
+  }
+}
+
 async function bootstrap(): Promise<void> {
   const hostEl = document.getElementById("main-terminal-host") as HTMLDivElement;
-  const cwdBadge = document.getElementById("cwd-badge") as HTMLSpanElement;
   const exitModal = document.getElementById("exit-modal") as HTMLDivElement;
   const collisionToast = document.getElementById("collision-toast") as HTMLDivElement;
 
@@ -142,6 +155,34 @@ async function bootstrap(): Promise<void> {
     () => dock.focus(),
   );
 
+  // Essential Options & Saved Workspaces Menu (FR-16, FR-17: Ctrl+Shift+W)
+  const optionsMenu = new OptionsMenu(
+    {
+      exitPillMode: "persistent",
+      autoStackTimeoutMs: 1500,
+      instantStackKeywords: ["claude", "npm run dev", "pnpm dev", "dotnet watch", "vite", "uvicorn"],
+      windowBackdrop: "acrylic",
+    },
+    {
+      onSwitchWorkspace: (path) => api.switchWorkspace(path),
+      onOpenNewWindow: (path) => api.openWorkspaceInNewWindow(path),
+      onBookmarkCurrent: (name) => api.bookmarkCurrentWorkspace(name),
+      onPickAndBookmark: () => api.pickAndBookmarkWorkspace(),
+      onRenameWorkspace: (path, newName) => api.renameWorkspace(path, newName),
+      onRemoveWorkspace: (path) => api.removeWorkspace(path),
+      onUpdateSettings: (next) => api.updateSettings(next),
+      onClose: () => dock.focus(),
+    },
+  );
+
+  // Workspace Status & Quick-Action Strip (FR-14, FR-15)
+  const workspaceBar = new WorkspaceBar({
+    onOpenVSCode: () => void api.openInVSCode(),
+    onOpenExplorer: () => void api.openInExplorer(),
+    onRunDefaultTask: (label) => void api.runVSCodeTask(label, false),
+    onToggleOptions: () => optionsMenu.toggle(),
+  });
+
   // Collision Guard Frosted Decision Toast (FR-7)
   const hideCollisionToast = () => {
     collisionToast.classList.add("hidden");
@@ -211,7 +252,7 @@ async function bootstrap(): Promise<void> {
     });
   };
 
-  // Global keyboard-first shortcuts (SRS Section 6)
+  // Global keyboard-first shortcuts (SRS Section 6 — all 10 shortcuts)
   window.addEventListener(
     "keydown",
     (e: KeyboardEvent) => {
@@ -220,6 +261,11 @@ async function bootstrap(): Promise<void> {
           e.preventDefault();
           exitModal.classList.add("hidden");
           dock.focus();
+          return;
+        }
+        if (optionsMenu.isOpen()) {
+          e.preventDefault();
+          optionsMenu.close();
           return;
         }
         if (statsModal.isOpen()) {
@@ -240,9 +286,18 @@ async function bootstrap(): Promise<void> {
         }
       }
 
+      // Ctrl+Shift+W: Toggle Options / Saved Workspaces Menu (FR-17)
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        if (statsModal.isOpen()) statsModal.close();
+        optionsMenu.toggle();
+        return;
+      }
+
       // Ctrl+Shift+I: Toggle Live DSA Inspector (FR-11)
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i") {
         e.preventDefault();
+        if (optionsMenu.isOpen()) optionsMenu.close();
         statsModal.toggle();
         return;
       }
@@ -292,7 +347,10 @@ async function bootstrap(): Promise<void> {
   );
 
   // Top bar & frameless window controls
-  document.getElementById("btn-stats")?.addEventListener("click", () => statsModal.toggle());
+  document.getElementById("btn-stats")?.addEventListener("click", () => {
+    if (optionsMenu.isOpen()) optionsMenu.close();
+    statsModal.toggle();
+  });
   document.getElementById("btn-min")?.addEventListener("click", () => void api.minimize());
   document.getElementById("btn-max")?.addEventListener("click", () => void api.toggleMaximize());
   document.getElementById("btn-close")?.addEventListener("click", () => void api.closeWindow());
@@ -315,8 +373,31 @@ async function bootstrap(): Promise<void> {
 
   api.on<{ cwd: string }>("pty:cwd", (payload) => {
     if (payload?.cwd) {
-      cwdBadge.textContent = payload.cwd;
+      workspaceBar.setCwd(payload.cwd);
+      optionsMenu.setCwd(payload.cwd);
     }
+  });
+
+  api.on<WorkspaceState>("workspace:updated", (ws) => {
+    if (!ws) return;
+    workspaceBar.setWorkspace(ws);
+    optionsMenu.setBookmarks(ws.bookmarks ?? []);
+  });
+
+  api.on<GitStatus>("workspace:git", (git) => {
+    workspaceBar.setGitStatus(git);
+  });
+
+  api.on<WorkspaceBookmark[]>("workspace:bookmarks", (bms) => {
+    if (Array.isArray(bms)) {
+      optionsMenu.setBookmarks(bms);
+    }
+  });
+
+  api.on<Settings>("settings:updated", (settings) => {
+    if (!settings) return;
+    applyBackdropClass(settings.windowBackdrop);
+    optionsMenu.setSettings(settings);
   });
 
   api.on<ProcessStatePayload>("process:added", (payload) => {
@@ -345,6 +426,7 @@ async function bootstrap(): Promise<void> {
   });
 
   api.on<{ toggle: boolean }>("ui:toggle_stats", () => {
+    if (optionsMenu.isOpen()) optionsMenu.close();
     statsModal.toggle();
   });
 
@@ -355,11 +437,17 @@ async function bootstrap(): Promise<void> {
   // Load initial backend state
   try {
     const state = await api.getInitState();
-    cwdBadge.textContent = state.cwd;
     dock.setHistory(state.history ?? []);
-    if (state.settings?.windowBackdrop === "solid") {
-      document.body.dataset.backdrop = "solid";
+    if (state.settings) {
+      applyBackdropClass(state.settings.windowBackdrop);
+      optionsMenu.setState(state.settings, state.workspace?.bookmarks ?? [], state.cwd);
     }
+    if (state.workspace) {
+      workspaceBar.setWorkspace(state.workspace);
+    } else {
+      workspaceBar.setCwd(state.cwd);
+    }
+
     for (const proc of state.processes ?? []) {
       pool.ensure(proc.process.id);
     }
@@ -369,6 +457,11 @@ async function bootstrap(): Promise<void> {
       `\x1b[38;5;81mInTerm\x1b[0m · Shell: \x1b[32m${state.shell.kind}\x1b[0m (${state.shell.path})`,
     );
     mainTerm.writeln(`\x1b[90mWorking Directory: ${state.cwd}\x1b[0m`);
+    if (state.workspace?.tasks?.length) {
+      mainTerm.writeln(
+        `\x1b[90mWorkspace Tasks (${state.workspace.tasks.length}): ${state.workspace.tasks.map((t) => t.label).join(", ")}\x1b[0m`,
+      );
+    }
   } catch (err) {
     mainTerm.writeln(`\x1b[31mFailed to initialize InTerm backend: ${String(err)}\x1b[0m`);
   }

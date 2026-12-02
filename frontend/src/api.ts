@@ -37,6 +37,55 @@ export interface Settings {
   windowBackdrop: "acrylic" | "mica" | "solid";
 }
 
+export interface WorkspaceInfo {
+  cwd: string;
+  root: string;
+  name: string;
+  hasWorkspace: boolean;
+  hasVSCode: boolean;
+  hasTasksJson: boolean;
+  tasksJsonPath?: string;
+  isGitRepo: boolean;
+  gitRoot?: string;
+  markers: string[];
+}
+
+export interface GitStatus {
+  isRepo: boolean;
+  branch: string;
+  staged: number;
+  modified: number;
+  untracked: number;
+  ahead: number;
+  behind: number;
+}
+
+export interface TaskNode {
+  label: string;
+  command: string;
+  args?: string[];
+  dependsOn?: string[];
+  dependsOrder?: string;
+  isBackground: boolean;
+  isDefault: boolean;
+  cwd?: string;
+}
+
+export interface WorkspaceBookmark {
+  name: string;
+  path: string;
+  last_opened: string;
+}
+
+export interface WorkspaceState {
+  info: WorkspaceInfo;
+  git: GitStatus;
+  tasks: TaskNode[];
+  defaultTaskLabel?: string;
+  taskError?: string;
+  bookmarks: WorkspaceBookmark[];
+}
+
 export interface CollisionMatch {
   kind: "COMMAND" | "PORT";
   existingProcessId: string;
@@ -145,6 +194,7 @@ export interface InitState {
   processes: ProcessStatePayload[];
   history: string[];
   settings: Settings;
+  workspace: WorkspaceState;
 }
 
 export interface OutputPayload {
@@ -198,6 +248,25 @@ export const api = {
   getSettings: (): Promise<Settings> => Call.ByName(`${SVC}.GetSettings`),
   updateSettings: (next: Settings): Promise<Settings> =>
     Call.ByName(`${SVC}.UpdateSettings`, next),
+
+  // Milestone 5: Workspace intelligence, VS Code tasks, quick-actions & bookmarks
+  getWorkspaceState: (): Promise<WorkspaceState> => Call.ByName(`${SVC}.GetWorkspaceState`),
+  runVSCodeTask: (label: string, forceStack = false): Promise<ExecuteResult> =>
+    Call.ByName(`${SVC}.RunVSCodeTask`, label, forceStack),
+  openInVSCode: (): Promise<void> => Call.ByName(`${SVC}.OpenInVSCode`),
+  openInExplorer: (): Promise<void> => Call.ByName(`${SVC}.OpenInExplorer`),
+  bookmarkCurrentWorkspace: (customName = ""): Promise<WorkspaceBookmark[]> =>
+    Call.ByName(`${SVC}.BookmarkCurrentWorkspace`, customName),
+  pickAndBookmarkWorkspace: (): Promise<WorkspaceBookmark[]> =>
+    Call.ByName(`${SVC}.PickAndBookmarkWorkspace`),
+  renameWorkspace: (path: string, newName: string): Promise<WorkspaceBookmark[]> =>
+    Call.ByName(`${SVC}.RenameWorkspace`, path, newName),
+  removeWorkspace: (path: string): Promise<WorkspaceBookmark[]> =>
+    Call.ByName(`${SVC}.RemoveWorkspace`, path),
+  switchWorkspace: (path: string): Promise<void> =>
+    Call.ByName(`${SVC}.SwitchWorkspace`, path),
+  openWorkspaceInNewWindow: (path: string): Promise<void> =>
+    Call.ByName(`${SVC}.OpenWorkspaceInNewWindow`, path),
 
   // Window controls for frameless chrome
   minimize: () => Window.Minimise(),

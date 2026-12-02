@@ -11,6 +11,7 @@ import (
 
 	"interm/internal/dsa"
 	"interm/internal/pty"
+	"interm/internal/workspace"
 )
 
 type managedProc struct {
@@ -43,8 +44,18 @@ type Manager struct {
 	shell        pty.ShellResolution
 	emit         EventEmitter
 	quitFn       func()
+	backdropFn   func(BackdropMode)
+	pickDirFn    func() (string, error)
 	settings     Settings
 	historyStore *HistoryStore
+	wsStore      *workspace.Store
+	detector     *workspace.Detector
+	wsInfo       workspace.WorkspaceInfo
+	gitStatus    workspace.GitStatus
+	wsTasks      []dsa.TaskNode
+	defaultTaskLabel string
+	wsTaskError  string
+	bookmarks    []workspace.Bookmark
 	allowExit    atomic.Bool
 
 	activeFg  *managedProc
@@ -88,6 +99,8 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		emit:           emit,
 		settings:       DefaultSettings(),
 		historyStore:   NewHistoryStore(""),
+		wsStore:        workspace.NewStore(""),
+		detector:       workspace.NewDetector(),
 		procs:          make(map[string]*managedProc),
 		cols:           120,
 		rows:           30,
@@ -98,6 +111,29 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		TaskDAG:        dsa.NewTaskDAG(),
 	}
 
+	// Restore persisted settings.json (FR-17)
+	var savedSettings Settings
+	if ok, err := mgr.wsStore.LoadSettingsJSON(&savedSettings); err == nil && ok {
+		if savedSettings.AutoStackTimeoutMs <= 0 {
+			savedSettings.AutoStackTimeoutMs = 1500
+		}
+		if savedSettings.ExitPillMode != ExitPillAutoDismissClean {
+			savedSettings.ExitPillMode = ExitPillPersistent
+		}
+		if savedSettings.WindowBackdrop == "" {
+			savedSettings.WindowBackdrop = BackdropAcrylic
+		}
+		if len(savedSettings.InstantStackKeywords) == 0 {
+			savedSettings.InstantStackKeywords = DefaultSettings().InstantStackKeywords
+		}
+		mgr.settings = savedSettings
+	}
+
+	// Restore persisted workspaces.json bookmarks (FR-16)
+	if bms, err := mgr.wsStore.LoadBookmarks(); err == nil {
+		mgr.bookmarks = bms
+	}
+
 	// Restore persisted history into CommandTrie (FR-8)
 	if entries, err := mgr.historyStore.Load(); err == nil {
 		// Load oldest -> newest into history nav slice
@@ -106,6 +142,9 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 			mgr.history = append(mgr.history, entries[i].Command)
 		}
 	}
+
+	// Initial workspace & tasks detection (FR-12, FR-13, FR-14)
+	mgr.RefreshWorkspace()
 
 	return mgr, nil
 }
@@ -124,6 +163,20 @@ func (m *Manager) SetQuitFunc(fn func()) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.quitFn = fn
+}
+
+// SetBackdropFunc registers the live Windows backdrop switcher for FR-17.
+func (m *Manager) SetBackdropFunc(fn func(BackdropMode)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.backdropFn = fn
+}
+
+// SetPickDirFunc registers the native Windows directory picker callback for FR-16.
+func (m *Manager) SetPickDirFunc(fn func() (string, error)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.pickDirFn = fn
 }
 
 // AllowExit returns true if safe exit has already been confirmed by the user.
@@ -145,6 +198,14 @@ func (m *Manager) GetInitState() InitState {
 		Processes: m.listProcessPayloadsLocked(),
 		History:   hist,
 		Settings:  m.settings,
+		Workspace: WorkspaceState{
+			Info:             m.wsInfo,
+			Git:              m.gitStatus,
+			Tasks:            append([]dsa.TaskNode(nil), m.wsTasks...),
+			DefaultTaskLabel: m.defaultTaskLabel,
+			TaskError:        m.wsTaskError,
+			Bookmarks:        append([]workspace.Bookmark(nil), m.bookmarks...),
+		},
 	}
 }
 
@@ -155,7 +216,7 @@ func (m *Manager) GetSettings() Settings {
 	return m.settings
 }
 
-// UpdateSettings updates runtime settings (auto-stack timeout, keywords, exit mode, backdrop).
+// UpdateSettings updates and persists runtime settings to settings.json (FR-17).
 func (m *Manager) UpdateSettings(next Settings) Settings {
 	m.mu.Lock()
 	if next.AutoStackTimeoutMs <= 0 {
@@ -169,8 +230,16 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 	}
 	m.settings = next
 	emit := m.emit
+	backdropFn := m.backdropFn
+	wsStore := m.wsStore
 	m.mu.Unlock()
 
+	if wsStore != nil {
+		_ = wsStore.SaveSettingsJSON(next)
+	}
+	if backdropFn != nil {
+		backdropFn(next.WindowBackdrop)
+	}
 	emit("settings:updated", next)
 	return next
 }
@@ -236,12 +305,24 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		return ExecuteResult{Started: true}
 	}
 
+	// FR-13 `task <label>` VS Code task runner via TaskDAG
+	if customLabel == "" && len(trimmed) > 5 && strings.EqualFold(trimmed[:5], "task ") {
+		taskLabel := strings.TrimSpace(trimmed[5:])
+		if taskLabel != "" {
+			m.recordHistory(trimmed)
+			return m.RunVSCodeTask(taskLabel, forceStack)
+		}
+	}
+
 	m.mu.Lock()
 	cwd := m.cwd
 	if customCwd != "" {
 		cwd = customCwd
 	}
-	wsTag := filepath.Base(cwd)
+	wsTag := m.workspaceTag
+	if customCwd != "" {
+		wsTag = filepath.Base(cwd)
+	}
 	shellPath := m.shell.Path
 	cols, rows := m.cols, m.rows
 	timeoutMs := m.settings.AutoStackTimeoutMs
@@ -606,6 +687,8 @@ func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Durati
 			ExitCode: exitCode,
 			Duration: duration.Milliseconds(),
 		})
+		// FR-14: Refresh Git status asynchronously after foreground command completion
+		m.RefreshGitStatusAsync()
 		return
 	}
 
@@ -893,6 +976,8 @@ func (m *Manager) ChangeDirectory(target string) error {
 	m.mu.Unlock()
 
 	emit("pty:cwd", map[string]string{"cwd": resolved})
+	// FR-12, FR-13, FR-14: Immediately refresh workspace detection, tasks, and Git status
+	m.RefreshWorkspace()
 	return nil
 }
 

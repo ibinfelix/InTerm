@@ -88,4 +88,5 @@ type InitState struct {
 	Processes []ProcessStatePayload `json:"processes"`
 	History   []string              `json:"history"`
 	Settings  Settings              `json:"settings"`
+	Workspace WorkspaceState        `json:"workspace"`
 }

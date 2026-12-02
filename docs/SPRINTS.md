@@ -440,6 +440,6 @@ Update this table at the end of every sprint immediately after its Exit Gate pas
 | **Sprint 3** | M2 | Wails v3 shell, ConPTY (`pwsh`/fallback), 16ms batcher, `xterm.js`, Blended Dock | `Done` | [x] | `4f28108` |
 | **Sprint 4** | M3A | Auto-stack (`1500ms`/keywords/`Ctrl+Enter`), `terminalPool.ts`, Top Bar pills | `Done` | [x] | `e1c2057` |
 | **Sprint 5** | M3B | Slide-down drawer, Quick controls, Exit modes, Tree killer, Safe Exit modal | `Done` | [x] | `e1c2057` |
-| **Sprint 6** | M4A | Decision/port scanner (`Alt+D`), Collision toast, Trie ghost-text & fuzzy popover | `Done` | [x] | M4 |
-| **Sprint 7** | M4B | Live DSA Inspector (`Ctrl+Shift+I` / `:stats`) + NFR/Shortcut audit | `Done` | [x] | M4 |
-| **Sprint 8** | M5 | Workspace detector, JSONC `TaskDAG` runner, Git badge, Bookmarks, Options, `.exe` | `Not Started` | [ ] | — |
+| **Sprint 6** | M4A | Decision/port scanner (`Alt+D`), Collision toast, Trie ghost-text & fuzzy popover | `Done` | [x] | `a4e8824` |
+| **Sprint 7** | M4B | Live DSA Inspector (`Ctrl+Shift+I` / `:stats`) + NFR/Shortcut audit | `Done` | [x] | `a4e8824` |
+| **Sprint 8** | M5 | Workspace detector, JSONC `TaskDAG` runner, Git badge, Bookmarks, Options, `.exe` | `Done` | [x] | M5 |

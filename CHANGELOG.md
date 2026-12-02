@@ -4,6 +4,14 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
+### Milestone 5 — Workspace Intelligence, VS Code Tasks, Bookmarks & Options Menu
+#### Added
+- [M5][FR-12] Implemented upward workspace marker detector (`.vscode/tasks.json`, `.git`, `package.json`, `*.sln`/`*.csproj`, `go.mod`, `pyproject.toml`) with in-memory cache in `internal/workspace/detector.go`.
+- [M5][FR-13] Implemented JSONC `.vscode/tasks.json` parser (`//`, `/* */`, trailing commas, `${workspaceFolder}` substitution) in `internal/workspace/tasks.go`, wired to `TaskDAG` topological wave execution (`sequence`/`parallel`), cycle rejection, `isBackground` auto-stacking, and dynamic `CommandTrie` `task <label>` indexing in `internal/manager/workspace_ops.go`.
+- [M5][FR-14][FR-15] Implemented non-blocking `git status --porcelain=v2 --branch` watcher (`internal/workspace/git.go`) and `frontend/src/workspaceBar.ts` displaying the live glass Git badge and dismissible contextual quick-action chips (`code .`, `explorer .`, default VS Code task).
+- [M5][FR-16][FR-17] Implemented `%APPDATA%/InTerm/workspaces.json` and `settings.json` persistence (`internal/workspace/store.go`), native Windows folder picker (`app.Dialog.OpenFile()`), opt-in **Open in New Window** (`--cwd`), live Windows 11 DWM backdrop switching (`Acrylic`/`Mica`/`Solid Dark` via `backdrop_windows.go`), and the frosted-glass Options & Workspaces Menu (`Ctrl+Shift+W`, `frontend/src/optionsMenu.ts`).
+- [M5] Passed Milestone 5 / Release Gate: Vite/TypeScript build, `go test -v -race -count=1 ./internal/...` (32/32 tests PASS across `dsa`, `pty`, `manager`, `workspace`), and standalone GUI release build `build/bin/InTerm.exe` (13.26 MB).
+
 ### Milestone 4 — AI Decisions, Collision Guardrails, Fuzzy Autocomplete & Live DSA Inspector
 #### Added
 - [M4][FR-6] Implemented ANSI-stripped `RingBuffer` tail scanner for interactive AI decision prompts (`[y/N]`, `(yes/no)`, `Approve`, `Allow`, `Press Enter`, idle-after-question heuristic), error cues, and listening ports (`localhost:XXXX`, `Listening on :XXXX`) wired to `AttentionQueue`, Top Bar amber/red pulses, and `Alt+D` drawer focus in `internal/manager/scanner.go`, `internal/manager/manager.go`, and `frontend/src/main.ts`.

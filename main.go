@@ -56,6 +56,19 @@ func main() {
 		app.Quit()
 	})
 
+	savedSettings := mgr.GetSettings()
+	bgType := application.BackgroundTypeTranslucent
+	winBackdrop := application.Acrylic
+	bgColour := application.NewRGBA(14, 16, 22, 0)
+	switch savedSettings.WindowBackdrop {
+	case manager.BackdropMica:
+		winBackdrop = application.Mica
+	case manager.BackdropSolidDark:
+		bgType = application.BackgroundTypeSolid
+		winBackdrop = application.None
+		bgColour = application.NewRGBA(13, 16, 22, 255)
+	}
+
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "InTerm",
 		Width:            1240,
@@ -63,14 +76,34 @@ func main() {
 		MinWidth:         820,
 		MinHeight:        520,
 		Frameless:        true,
-		BackgroundType:   application.BackgroundTypeTranslucent,
-		BackgroundColour: application.NewRGBA(14, 16, 22, 0),
+		BackgroundType:   bgType,
+		BackgroundColour: bgColour,
 		URL:              "/",
 		Windows: application.WindowsWindow{
-			BackdropType:           application.Acrylic,
+			BackdropType:           winBackdrop,
 			Theme:                  application.Dark,
 			NonClientRegionSupport: true,
 		},
+	})
+
+	// FR-17: Live runtime Windows backdrop switching (Acrylic / Mica / Solid Dark)
+	mgr.SetBackdropFunc(func(mode manager.BackdropMode) {
+		if mode == manager.BackdropSolidDark {
+			win.SetBackgroundColour(application.NewRGBA(13, 16, 22, 255))
+		} else {
+			win.SetBackgroundColour(application.NewRGBA(14, 16, 22, 0))
+		}
+		applyWindowsBackdrop(win.NativeWindow(), mode)
+	})
+
+	// FR-16: Native Windows folder picker for Saved Workspace Bookmarks
+	mgr.SetPickDirFunc(func() (string, error) {
+		return app.Dialog.OpenFile().
+			SetTitle("Bookmark Workspace Directory").
+			CanChooseDirectories(true).
+			CanChooseFiles(false).
+			AttachToWindow(win).
+			PromptForSingleSelection()
 	})
 
 	// FR-10 Safe Exit Confirmation Modal close intercept
