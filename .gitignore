@@ -1,0 +1,27 @@
+# Binaries & build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/build/bin/
+/bin/
+/dist/
+
+# Frontend dependencies & builds
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Wails generated local temp files
+.wails/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*.log
