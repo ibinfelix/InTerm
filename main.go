@@ -52,6 +52,9 @@ func main() {
 	mgr.SetEmitter(func(eventName string, data any) {
 		app.Event.Emit(eventName, data)
 	})
+	mgr.SetQuitFunc(func() {
+		app.Quit()
+	})
 
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "InTerm",
@@ -70,12 +73,13 @@ func main() {
 		},
 	})
 
-	// Close intercept hook prepared for FR-10 Safe Exit Confirmation Modal (Sprint 5)
+	// FR-10 Safe Exit Confirmation Modal close intercept
 	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if mgr.ProcessStack.RunningCount() > 0 {
+		if !mgr.AllowExit() && mgr.ProcessStack.RunningCount() > 0 {
 			e.Cancel()
-			app.Event.Emit("app:confirm_exit", map[string]int{
+			app.Event.Emit("app:confirm_exit", map[string]any{
 				"runningCount": mgr.ProcessStack.RunningCount(),
+				"processes":    mgr.ProcessStack.List(),
 			})
 		}
 	})

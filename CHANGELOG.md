@@ -4,6 +4,12 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
+### Milestone 3 — Process Stack, Glass Drawer & Safe Exit
+#### Added
+- [M3][FR-3] Implemented 3-trigger auto-stacking (`1500ms` configurable grace timer, `0ms` instant-stack keywords, `Ctrl+Enter` manual stack), per-process `RingBuffer` line ingestion, `terminalPool.ts` persistent `xterm.js` DOM re-parenting, and `topBar.ts` liquid glass pills in `internal/manager/manager.go`, `internal/manager/types.go`, `internal/manager/manager_test.go`, `frontend/src/terminalPool.ts`, and `frontend/src/topBar.ts`.
+- [M3][FR-4][FR-5][FR-9][FR-10] Implemented Slide-Down Glass Drawer (`frontend/src/drawer.ts`), pill/drawer quick-controls (`Alt+1..9`, `Ctrl+Tab`, `Alt+R`, `Alt+K`, `Esc`), Persistent vs. Auto-Dismiss Clean Exits (3s fade) modes, Windows process-tree termination on kill/exit, and the Safe Exit Confirmation Modal (`main.go`, `frontend/src/main.ts`).
+- [M3] Passed Milestone 3 Gate: Vite/TypeScript build, `go test -v -race ./internal/...` (all 23 tests PASS), and `build/bin/InTerm.exe` build.
+
 ### Milestone 2 — Wails v3 Shell, ConPTY & Blended Command Dock
 #### Added
 - [M2][FR-1] Implemented PowerShell resolution (`pwsh.exe` with clean `powershell.exe` fallback), UTF-16LE `-EncodedCommand` ConPTY wrapper, 16ms/4KB batched output emitter, and Windows Job Object + `taskkill /T /F` process-tree killer foundation in `internal/pty/shell.go`, `internal/pty/batcher.go`, `internal/pty/killer_windows.go`, `internal/pty/session.go`, and `internal/pty/pty_test.go`.

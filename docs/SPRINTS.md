@@ -437,9 +437,9 @@ Update this table at the end of every sprint immediately after its Exit Gate pas
 | **Sprint 0** | Pre-M1 | Toolchain (`go`, `wails3`), `go.mod`, `.gitignore`, baseline commit | `Done` | [x] | `b3a7ace` |
 | **Sprint 1** | M1A | `ProcessStack`, `AttentionQueue`, `RingBuffer`, `CollisionGuard` + tests | `Done` | [x] | `032ecc9` |
 | **Sprint 2** | M1B | `CommandTrie` (prefix+fuzzy), `TaskDAG` + **M1 Gate** | `Done` | [x] | `e4935d7` |
-| **Sprint 3** | M2 | Wails v3 shell, ConPTY (`pwsh`/fallback), 16ms batcher, `xterm.js`, Blended Dock | `Done` | [x] | Sprint 3 |
-| **Sprint 4** | M3A | Auto-stack (`1500ms`/keywords/`Ctrl+Enter`), `terminalPool.ts`, Top Bar pills | `Not Started` | [ ] | — |
-| **Sprint 5** | M3B | Slide-down drawer, Quick controls, Exit modes, Tree killer, Safe Exit modal | `Not Started` | [ ] | — |
+| **Sprint 3** | M2 | Wails v3 shell, ConPTY (`pwsh`/fallback), 16ms batcher, `xterm.js`, Blended Dock | `Done` | [x] | `4f28108` |
+| **Sprint 4** | M3A | Auto-stack (`1500ms`/keywords/`Ctrl+Enter`), `terminalPool.ts`, Top Bar pills | `Done` | [x] | M3 |
+| **Sprint 5** | M3B | Slide-down drawer, Quick controls, Exit modes, Tree killer, Safe Exit modal | `Done` | [x] | M3 |
 | **Sprint 6** | M4A | Decision/port scanner (`Alt+D`), Collision toast, Trie ghost-text & fuzzy popover | `Not Started` | [ ] | — |
 | **Sprint 7** | M4B | Live DSA Inspector (`Ctrl+Shift+I` / `:stats`) + NFR/Shortcut audit | `Not Started` | [ ] | — |
 | **Sprint 8** | M5 | Workspace detector, JSONC `TaskDAG` runner, Git badge, Bookmarks, Options, `.exe` | `Not Started` | [ ] | — |

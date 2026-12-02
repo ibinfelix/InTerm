@@ -1,0 +1,91 @@
+package manager
+
+import (
+	"interm/internal/dsa"
+	"interm/internal/pty"
+)
+
+// EventEmitter abstracts Wails v3 event emission so Manager is cleanly unit-testable.
+type EventEmitter func(eventName string, data any)
+
+// ExitPillMode configures FR-4 pill lifecycle on clean exit.
+type ExitPillMode string
+
+const (
+	ExitPillPersistent       ExitPillMode = "persistent"
+	ExitPillAutoDismissClean ExitPillMode = "auto-dismiss-clean"
+)
+
+// BackdropMode configures FR-17 window translucency mode.
+type BackdropMode string
+
+const (
+	BackdropAcrylic   BackdropMode = "acrylic"
+	BackdropMica      BackdropMode = "mica"
+	BackdropSolidDark BackdropMode = "solid"
+)
+
+// Settings holds persisted user preferences (FR-4, FR-3, FR-17).
+type Settings struct {
+	ExitPillMode         ExitPillMode `json:"exitPillMode"`
+	AutoStackTimeoutMs   int          `json:"autoStackTimeoutMs"`
+	InstantStackKeywords []string     `json:"instantStackKeywords"`
+	WindowBackdrop       BackdropMode `json:"windowBackdrop"`
+}
+
+// DefaultSettings returns the SRS-specified defaults.
+func DefaultSettings() Settings {
+	return Settings{
+		ExitPillMode:       ExitPillPersistent,
+		AutoStackTimeoutMs: 1500,
+		InstantStackKeywords: []string{
+			"claude",
+			"npm run dev",
+			"pnpm dev",
+			"dotnet watch",
+			"vite",
+			"uvicorn",
+		},
+		WindowBackdrop: BackdropAcrylic,
+	}
+}
+
+// OutputPayload is emitted over Wails events for both main viewport and stacked processes.
+type OutputPayload struct {
+	TargetID string `json:"targetId"` // "main" or processID
+	Data     string `json:"data"`
+}
+
+// CommandDonePayload notifies the frontend when a foreground command completes.
+type CommandDonePayload struct {
+	Command  string `json:"command"`
+	ExitCode int    `json:"exitCode"`
+	Duration int64  `json:"durationMs"`
+}
+
+// ProcessStatePayload wraps ProcessInfo with urgency metadata and optional initial replay snapshot.
+type ProcessStatePayload struct {
+	Process        dsa.ProcessInfo `json:"process"`
+	Urgency        string          `json:"urgency"` // "RUNNING" | "ERROR" | "AWAITING_DECISION" | "CONFLICT"
+	UrgencyReason  string          `json:"urgencyReason,omitempty"`
+	InitialReplay  string          `json:"initialReplay,omitempty"`
+	AutoDismissSec int             `json:"autoDismissSec,omitempty"`
+}
+
+// ExecuteResult reports whether a command started, stacked, or hit a collision guardrail.
+type ExecuteResult struct {
+	Started   bool                `json:"started"`
+	Stacked   bool                `json:"stacked"`
+	ProcessID string              `json:"processId,omitempty"`
+	Collision *dsa.CollisionMatch `json:"collision,omitempty"`
+	Error     string              `json:"error,omitempty"`
+}
+
+// InitState returns bootstrap data for the frontend on startup.
+type InitState struct {
+	Cwd       string                `json:"cwd"`
+	Shell     pty.ShellResolution   `json:"shell"`
+	Processes []ProcessStatePayload `json:"processes"`
+	History   []string              `json:"history"`
+	Settings  Settings              `json:"settings"`
+}

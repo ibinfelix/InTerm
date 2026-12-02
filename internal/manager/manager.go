@@ -6,47 +6,49 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"interm/internal/dsa"
 	"interm/internal/pty"
 )
 
-// EventEmitter abstracts Wails v3 event emission so Manager is cleanly unit-testable.
-type EventEmitter func(eventName string, data any)
-
-// OutputPayload is emitted over Wails events for both main viewport and stacked processes.
-type OutputPayload struct {
-	TargetID string `json:"targetId"` // "main" or processID
-	Data     string `json:"data"`
+type managedProc struct {
+	id         string
+	command    string
+	label      string
+	cwd        string
+	session    *pty.Session
+	ring       *dsa.RingBuffer
+	rawReplay  strings.Builder
+	partial    string
+	stacked    bool
+	exited     bool
+	dismissed  bool
+	urgency    dsa.AttentionPriority
+	reason     string
+	timer      *time.Timer
+	mu         sync.Mutex
 }
 
-// CommandDonePayload notifies the frontend when a foreground command completes.
-type CommandDonePayload struct {
-	Command  string `json:"command"`
-	ExitCode int    `json:"exitCode"`
-	Duration int64  `json:"durationMs"`
-}
-
-// InitState returns bootstrap data for the frontend on startup.
-type InitState struct {
-	Cwd        string              `json:"cwd"`
-	Shell      pty.ShellResolution `json:"shell"`
-	Processes  []dsa.ProcessInfo   `json:"processes"`
-	History    []string            `json:"history"`
-}
-
-// Manager orchestrates ConPTY sessions, DSA structures, and Wails IPC bindings.
+// Manager orchestrates ConPTY sessions, all six /internal/dsa/ structures,
+// auto-stacking timers, instant-stack keywords, and Wails v3 bindings.
 type Manager struct {
 	mu           sync.RWMutex
 	cwd          string
+	workspaceTag string
 	shell        pty.ShellResolution
 	emit         EventEmitter
-	activeFg     *pty.Session
-	activeFgCmd  string
-	history      []string
-	cols         int
-	rows         int
+	quitFn       func()
+	settings     Settings
+	allowExit    atomic.Bool
+
+	activeFg  *managedProc
+	procs     map[string]*managedProc
+	idSeq     atomic.Uint64
+	history   []string
+	cols      int
+	rows      int
 
 	// Core DSA instances (Milestone 1)
 	ProcessStack   *dsa.ProcessStack
@@ -54,7 +56,6 @@ type Manager struct {
 	CommandTrie    *dsa.CommandTrie
 	CollisionGuard *dsa.CollisionGuard
 	TaskDAG        *dsa.TaskDAG
-	RingBuffers    map[string]*dsa.RingBuffer
 }
 
 // NewManager initializes the Manager with all six /internal/dsa/ modules and PowerShell resolution (FR-1).
@@ -78,8 +79,11 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 
 	return &Manager{
 		cwd:            cwd,
+		workspaceTag:   filepath.Base(cwd),
 		shell:          shell,
 		emit:           emit,
+		settings:       DefaultSettings(),
+		procs:          make(map[string]*managedProc),
 		cols:           120,
 		rows:           30,
 		ProcessStack:   dsa.NewProcessStack(),
@@ -87,11 +91,10 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		CommandTrie:    dsa.NewCommandTrie(),
 		CollisionGuard: dsa.NewCollisionGuard(),
 		TaskDAG:        dsa.NewTaskDAG(),
-		RingBuffers:    make(map[string]*dsa.RingBuffer),
 	}, nil
 }
 
-// SetEmitter attaches or replaces the event emitter after Wails app creation.
+// SetEmitter attaches or replaces the Wails event emitter.
 func (m *Manager) SetEmitter(emit EventEmitter) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -100,62 +103,157 @@ func (m *Manager) SetEmitter(emit EventEmitter) {
 	}
 }
 
-// GetInitState returns initial shell, cwd, processes, and command history for the UI.
+// SetQuitFunc registers the Wails application quit callback for FR-10 Safe Exit.
+func (m *Manager) SetQuitFunc(fn func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.quitFn = fn
+}
+
+// AllowExit returns true if safe exit has already been confirmed by the user.
+func (m *Manager) AllowExit() bool {
+	return m.allowExit.Load()
+}
+
+// GetInitState returns initial shell, cwd, processes, history, and settings.
 func (m *Manager) GetInitState() InitState {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	hist := make([]string, len(m.history))
 	copy(hist, m.history)
+
 	return InitState{
 		Cwd:       m.cwd,
 		Shell:     m.shell,
-		Processes: m.ProcessStack.List(),
+		Processes: m.listProcessPayloadsLocked(),
 		History:   hist,
+		Settings:  m.settings,
 	}
 }
 
-// ExecuteCommand handles commands submitted from the Blended Pinned Command Dock (FR-2).
-func (m *Manager) ExecuteCommand(command string, forceStack bool) error {
+// GetSettings returns the active settings.
+func (m *Manager) GetSettings() Settings {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.settings
+}
+
+// UpdateSettings updates runtime settings (auto-stack timeout, keywords, exit mode, backdrop).
+func (m *Manager) UpdateSettings(next Settings) Settings {
+	m.mu.Lock()
+	if next.AutoStackTimeoutMs <= 0 {
+		next.AutoStackTimeoutMs = 1500
+	}
+	if next.ExitPillMode != ExitPillAutoDismissClean {
+		next.ExitPillMode = ExitPillPersistent
+	}
+	if next.WindowBackdrop == "" {
+		next.WindowBackdrop = BackdropAcrylic
+	}
+	m.settings = next
+	emit := m.emit
+	m.mu.Unlock()
+
+	emit("settings:updated", next)
+	return next
+}
+
+// MatchesInstantStackKeyword checks whether command starts with any configured FR-3 instant-stack prefix.
+func (m *Manager) MatchesInstantStackKeyword(command string) bool {
+	m.mu.RLock()
+	keywords := m.settings.InstantStackKeywords
+	m.mu.RUnlock()
+
+	lowerCmd := strings.ToLower(strings.TrimSpace(command))
+	if lowerCmd == "" {
+		return false
+	}
+	for _, kw := range keywords {
+		normKW := strings.ToLower(strings.TrimSpace(kw))
+		if normKW == "" {
+			continue
+		}
+		if lowerCmd == normKW || strings.HasPrefix(lowerCmd, normKW+" ") || strings.HasPrefix(lowerCmd, normKW+"\t") {
+			return true
+		}
+	}
+	return false
+}
+
+// ExecuteCommand handles commands submitted from the Blended Pinned Command Dock (FR-2, FR-3).
+func (m *Manager) ExecuteCommand(command string, forceStack bool) ExecuteResult {
+	return m.executeCommandInternal(command, forceStack, "", "", false)
+}
+
+func (m *Manager) executeCommandInternal(command string, forceStack bool, customLabel string, customCwd string, bypassCollision bool) ExecuteResult {
 	trimmed := strings.TrimSpace(command)
 	if trimmed == "" {
-		return nil
+		return ExecuteResult{Started: false}
 	}
 
 	m.mu.Lock()
 	m.history = append(m.history, trimmed)
 	m.CommandTrie.Insert(trimmed, dsa.SourceHistory, 1)
 	cwd := m.cwd
+	if customCwd != "" {
+		cwd = customCwd
+	}
+	wsTag := filepath.Base(cwd)
 	shellPath := m.shell.Path
 	cols, rows := m.cols, m.rows
+	timeoutMs := m.settings.AutoStackTimeoutMs
 	emit := m.emit
 	m.mu.Unlock()
 
-	// Echo command prompt header cleanly in the main viewport
-	emit("pty:output", OutputPayload{
-		TargetID: "main",
-		Data:     fmt.Sprintf("\r\n\x1b[38;5;81m❯\x1b[0m \x1b[1m%s\x1b[0m\r\n", trimmed),
-	})
-
-	// Handle built-in directory changes (cd / Set-Location / sl) directly so cwd persists
-	if nextDir, isCD := m.tryResolveCD(trimmed, cwd); isCD {
-		if err := m.ChangeDirectory(nextDir); err != nil {
+	// Built-in directory change (only for foreground prompt commands)
+	if !forceStack && customCwd == "" {
+		if nextDir, isCD := m.tryResolveCD(trimmed, cwd); isCD {
 			emit("pty:output", OutputPayload{
 				TargetID: "main",
-				Data:     fmt.Sprintf("\x1b[31mcd: %s\x1b[0m\r\n", err.Error()),
+				Data:     fmt.Sprintf("\r\n\x1b[38;5;81m❯\x1b[0m \x1b[1m%s\x1b[0m\r\n", trimmed),
 			})
-			return err
+			if err := m.ChangeDirectory(nextDir); err != nil {
+				emit("pty:output", OutputPayload{
+					TargetID: "main",
+					Data:     fmt.Sprintf("\x1b[31mcd: %s\x1b[0m\r\n", err.Error()),
+				})
+				return ExecuteResult{Started: false, Error: err.Error()}
+			}
+			emit("pty:command_done", CommandDonePayload{Command: trimmed, ExitCode: 0, Duration: 0})
+			return ExecuteResult{Started: true}
 		}
-		emit("pty:command_done", CommandDonePayload{Command: trimmed, ExitCode: 0, Duration: 0})
-		return nil
+
+		lower := strings.ToLower(trimmed)
+		if lower == "clear" || lower == "cls" {
+			emit("pty:clear", map[string]string{"targetId": "main"})
+			emit("pty:command_done", CommandDonePayload{Command: trimmed, ExitCode: 0, Duration: 0})
+			return ExecuteResult{Started: true}
+		}
 	}
 
-	// Handle clear / cls cleanly in main viewport
-	lower := strings.ToLower(trimmed)
-	if lower == "clear" || lower == "cls" {
-		emit("pty:clear", map[string]string{"targetId": "main"})
-		emit("pty:command_done", CommandDonePayload{Command: trimmed, ExitCode: 0, Duration: 0})
-		return nil
+	instantStack := forceStack || m.MatchesInstantStackKeyword(trimmed)
+	label := customLabel
+	if label == "" {
+		label = trimmed
+	}
+
+	procID := fmt.Sprintf("proc-%d", m.idSeq.Add(1))
+	mp := &managedProc{
+		id:      procID,
+		command: trimmed,
+		label:   label,
+		cwd:     cwd,
+		ring:    dsa.NewRingBuffer(dsa.DefaultRingBufferCapacity),
+		stacked: instantStack,
+		urgency: dsa.PriorityRunning,
+	}
+
+	if !instantStack {
+		emit("pty:output", OutputPayload{
+			TargetID: "main",
+			Data:     fmt.Sprintf("\r\n\x1b[38;5;81m❯\x1b[0m \x1b[1m%s\x1b[0m\r\n", trimmed),
+		})
 	}
 
 	startedAt := time.Now()
@@ -166,30 +264,10 @@ func (m *Manager) ExecuteCommand(command string, forceStack bool) error {
 		Rows:      rows,
 		ShellPath: shellPath,
 		OnChunk: func(data []byte) {
-			emit("pty:output", OutputPayload{
-				TargetID: "main",
-				Data:     string(data),
-			})
+			m.handleChunk(mp, data)
 		},
 		OnExit: func(exitCode int, _ error) {
-			m.mu.Lock()
-			if m.activeFgCmd == trimmed {
-				m.activeFg = nil
-				m.activeFgCmd = ""
-			}
-			m.mu.Unlock()
-
-			if exitCode != 0 {
-				emit("pty:output", OutputPayload{
-					TargetID: "main",
-					Data:     fmt.Sprintf("\r\n\x1b[31m[exited with code %d]\x1b[0m\r\n", exitCode),
-				})
-			}
-			emit("pty:command_done", CommandDonePayload{
-				Command:  trimmed,
-				ExitCode: exitCode,
-				Duration: time.Since(startedAt).Milliseconds(),
-			})
+			m.handleExit(mp, exitCode, time.Since(startedAt))
 		},
 	})
 	if err != nil {
@@ -197,27 +275,242 @@ func (m *Manager) ExecuteCommand(command string, forceStack bool) error {
 			TargetID: "main",
 			Data:     fmt.Sprintf("\x1b[31mError starting ConPTY: %s\x1b[0m\r\n", err.Error()),
 		})
-		return err
+		return ExecuteResult{Started: false, Error: err.Error()}
 	}
 
+	mp.mu.Lock()
+	mp.session = sess
+	mp.mu.Unlock()
+
 	m.mu.Lock()
-	m.activeFg = sess
-	m.activeFgCmd = trimmed
+	m.procs[procID] = mp
+	if !instantStack {
+		m.activeFg = mp
+	}
 	m.mu.Unlock()
 
-	return nil
+	if instantStack {
+		m.promoteToStack(mp, wsTag, sess.PID(), false)
+		return ExecuteResult{Started: true, Stacked: true, ProcessID: procID}
+	}
+
+	// Start FR-3 Grace Period Timer (default 1500ms)
+	if timeoutMs <= 0 {
+		timeoutMs = 1500
+	}
+	mp.mu.Lock()
+	if !mp.exited {
+		mp.timer = time.AfterFunc(time.Duration(timeoutMs)*time.Millisecond, func() {
+			m.promoteToStack(mp, wsTag, sess.PID(), true)
+		})
+	}
+	mp.mu.Unlock()
+
+	return ExecuteResult{Started: true, Stacked: false, ProcessID: procID}
+}
+
+func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTimer bool) {
+	mp.mu.Lock()
+	if mp.exited || (fromTimer && mp.stacked) {
+		mp.mu.Unlock()
+		return
+	}
+	mp.stacked = true
+	if mp.timer != nil {
+		mp.timer.Stop()
+		mp.timer = nil
+	}
+	replay := mp.rawReplay.String()
+	mp.mu.Unlock()
+
+	info := dsa.ProcessInfo{
+		ID:           mp.id,
+		PID:          pid,
+		Command:      mp.command,
+		Label:        mp.label,
+		Cwd:          mp.cwd,
+		WorkspaceTag: wsTag,
+		Status:       dsa.ProcessRunning,
+		StartedAt:    time.Now(),
+	}
+
+	_ = m.ProcessStack.Push(info)
+	m.AttentionQueue.PushOrUpdate(dsa.AttentionItem{
+		ProcessID: mp.id,
+		Label:     mp.label,
+		Priority:  dsa.PriorityRunning,
+	})
+	m.CollisionGuard.RegisterCommand(mp.id, mp.cwd, mp.command)
+
+	m.mu.Lock()
+	if m.activeFg == mp {
+		m.activeFg = nil
+	}
+	emit := m.emit
+	m.mu.Unlock()
+
+	if fromTimer {
+		pos := m.ProcessStack.Len()
+		emit("pty:output", OutputPayload{
+			TargetID: "main",
+			Data:     fmt.Sprintf("\r\n\x1b[38;5;81m↳ Detached to Process Stack [Alt+%d]: %s\x1b[0m\r\n", pos, mp.label),
+		})
+	}
+
+	emit("process:added", ProcessStatePayload{
+		Process:       info,
+		Urgency:       dsa.PriorityRunning.String(),
+		InitialReplay: replay,
+	})
+}
+
+func (m *Manager) handleChunk(mp *managedProc, data []byte) {
+	text := string(data)
+
+	mp.mu.Lock()
+	// Append full raw bytes into replay buffer until promoted (capped reasonably at 256KB)
+	if !mp.stacked && mp.rawReplay.Len() < 256*1024 {
+		mp.rawReplay.WriteString(text)
+	}
+	// Ingest normalized lines into fixed-capacity RingBuffer (FR-3 / NFR Bounded Memory)
+	combined := mp.partial + strings.ReplaceAll(text, "\r\n", "\n")
+	lines := strings.Split(combined, "\n")
+	if len(lines) > 1 {
+		mp.ring.AppendLines(lines[:len(lines)-1])
+	}
+	mp.partial = lines[len(lines)-1]
+	isStacked := mp.stacked
+	mp.mu.Unlock()
+
+	m.mu.RLock()
+	emit := m.emit
+	m.mu.RUnlock()
+
+	target := "main"
+	if isStacked {
+		target = mp.id
+	}
+	emit("pty:output", OutputPayload{
+		TargetID: target,
+		Data:     text,
+	})
+}
+
+func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Duration) {
+	mp.mu.Lock()
+	mp.exited = true
+	if mp.timer != nil {
+		mp.timer.Stop()
+		mp.timer = nil
+	}
+	if mp.partial != "" {
+		mp.ring.Append(mp.partial)
+		mp.partial = ""
+	}
+	isStacked := mp.stacked
+	mp.mu.Unlock()
+
+	m.mu.Lock()
+	if m.activeFg == mp {
+		m.activeFg = nil
+	}
+	exitMode := m.settings.ExitPillMode
+	emit := m.emit
+	m.mu.Unlock()
+
+	if !isStacked {
+		m.mu.Lock()
+		delete(m.procs, mp.id)
+		m.mu.Unlock()
+
+		if exitCode != 0 {
+			emit("pty:output", OutputPayload{
+				TargetID: "main",
+				Data:     fmt.Sprintf("\r\n\x1b[31m[exited with code %d]\x1b[0m\r\n", exitCode),
+			})
+		}
+		emit("pty:command_done", CommandDonePayload{
+			Command:  mp.command,
+			ExitCode: exitCode,
+			Duration: duration.Milliseconds(),
+		})
+		return
+	}
+
+	// Stacked process exited: clean CollisionGuard and update ProcessStack/AttentionQueue
+	m.CollisionGuard.UnregisterProcess(mp.id)
+
+	now := time.Now()
+	status := dsa.ProcessExited
+	urgency := dsa.PriorityRunning
+	if exitCode != 0 {
+		status = dsa.ProcessCrashed
+		urgency = dsa.PriorityError
+		m.AttentionQueue.PushOrUpdate(dsa.AttentionItem{
+			ProcessID: mp.id,
+			Label:     mp.label,
+			Priority:  dsa.PriorityError,
+			Reason:    fmt.Sprintf("exited with code %d", exitCode),
+		})
+	} else {
+		m.AttentionQueue.Remove(mp.id)
+	}
+
+	mp.mu.Lock()
+	mp.urgency = urgency
+	if exitCode != 0 {
+		mp.reason = fmt.Sprintf("exited with code %d", exitCode)
+	}
+	mp.mu.Unlock()
+
+	_ = m.ProcessStack.Update(mp.id, func(p *dsa.ProcessInfo) {
+		p.Status = status
+		p.ExitCode = exitCode
+		p.EndedAt = &now
+	})
+
+	info, ok := m.ProcessStack.Get(mp.id)
+	if !ok {
+		return
+	}
+
+	autoDismissSec := 0
+	if exitCode == 0 && exitMode == ExitPillAutoDismissClean {
+		autoDismissSec = 3
+		time.AfterFunc(3*time.Second, func() {
+			m.DismissProcess(mp.id)
+		})
+	}
+
+	emit("process:updated", ProcessStatePayload{
+		Process:        info,
+		Urgency:        urgency.String(),
+		UrgencyReason:  mp.reason,
+		AutoDismissSec: autoDismissSec,
+	})
 }
 
 // SendInput writes raw keystrokes to either "main" foreground session or a stacked processID.
 func (m *Manager) SendInput(targetID, data string) error {
 	m.mu.RLock()
-	fg := m.activeFg
+	var mp *managedProc
+	if targetID == "main" {
+		mp = m.activeFg
+	} else {
+		mp = m.procs[targetID]
+	}
 	m.mu.RUnlock()
 
-	if targetID == "main" && fg != nil {
-		return fg.Write([]byte(data))
+	if mp == nil {
+		return nil
 	}
-	return nil
+	mp.mu.Lock()
+	sess := mp.session
+	mp.mu.Unlock()
+	if sess == nil {
+		return nil
+	}
+	return sess.Write([]byte(data))
 }
 
 // Resize updates ConPTY dimensions for the main viewport or a stacked process.
@@ -226,17 +519,148 @@ func (m *Manager) Resize(targetID string, cols, rows int) error {
 		return nil
 	}
 	m.mu.Lock()
+	var mp *managedProc
 	if targetID == "main" {
 		m.cols = cols
 		m.rows = rows
+		mp = m.activeFg
+	} else {
+		mp = m.procs[targetID]
 	}
-	fg := m.activeFg
 	m.mu.Unlock()
 
-	if targetID == "main" && fg != nil {
-		return fg.Resize(cols, rows)
+	if mp == nil {
+		return nil
 	}
-	return nil
+	mp.mu.Lock()
+	sess := mp.session
+	mp.mu.Unlock()
+	if sess == nil {
+		return nil
+	}
+	return sess.Resize(cols, rows)
+}
+
+// RestartProcess implements FR-5 (Alt+R): terminates the existing process tree
+// and re-runs the exact same command in its original cwd.
+func (m *Manager) RestartProcess(processID string) ExecuteResult {
+	info, ok := m.ProcessStack.Get(processID)
+	if !ok {
+		return ExecuteResult{Started: false, Error: "process not found"}
+	}
+
+	m.KillOrDismissProcess(processID)
+	// Always remove the old pill before spawning the replacement cleanly
+	m.DismissProcess(processID)
+	return m.executeCommandInternal(info.Command, true, info.Label, info.Cwd, true)
+}
+
+// KillOrDismissProcess implements FR-5 & FR-9 (Alt+K / ×):
+// kills the Windows process tree if running, or removes the pill if already exited.
+func (m *Manager) KillOrDismissProcess(processID string) bool {
+	m.mu.RLock()
+	mp := m.procs[processID]
+	m.mu.RUnlock()
+
+	if mp == nil {
+		return m.DismissProcess(processID)
+	}
+
+	mp.mu.Lock()
+	alreadyExited := mp.exited
+	sess := mp.session
+	mp.mu.Unlock()
+
+	if alreadyExited {
+		return m.DismissProcess(processID)
+	}
+
+	if sess != nil {
+		_ = sess.Kill()
+	}
+	return m.DismissProcess(processID)
+}
+
+// DismissProcess removes a process pill from ProcessStack, AttentionQueue, and CollisionGuard.
+func (m *Manager) DismissProcess(processID string) bool {
+	m.mu.Lock()
+	mp := m.procs[processID]
+	if mp != nil {
+		mp.mu.Lock()
+		if mp.dismissed {
+			mp.mu.Unlock()
+			m.mu.Unlock()
+			return false
+		}
+		mp.dismissed = true
+		if mp.timer != nil {
+			mp.timer.Stop()
+			mp.timer = nil
+		}
+		mp.mu.Unlock()
+		delete(m.procs, processID)
+	}
+	emit := m.emit
+	m.mu.Unlock()
+
+	_, removed := m.ProcessStack.Remove(processID)
+	m.AttentionQueue.Remove(processID)
+	m.CollisionGuard.UnregisterProcess(processID)
+
+	if removed || mp != nil {
+		emit("process:removed", map[string]string{"id": processID})
+		return true
+	}
+	return false
+}
+
+// GetProcessTail returns the bounded RingBuffer lines for a process (for inspection/tests).
+func (m *Manager) GetProcessTail(processID string, n int) []string {
+	m.mu.RLock()
+	mp := m.procs[processID]
+	m.mu.RUnlock()
+	if mp == nil {
+		return []string{}
+	}
+	return mp.ring.Tail(n)
+}
+
+// GetDSAStats returns a unified read-only telemetry snapshot of all 6 DSA modules (FR-11).
+func (m *Manager) GetDSAStats() dsa.AllDSAStats {
+	m.mu.RLock()
+	rbStats := make(map[string]dsa.RingBufferStats, len(m.procs))
+	var totalEvicted uint64
+	for id, mp := range m.procs {
+		if mp.ring != nil {
+			s := mp.ring.Stats()
+			rbStats[id] = s
+			totalEvicted += s.TotalEvicted
+		}
+	}
+	m.mu.RUnlock()
+
+	return dsa.AllDSAStats{
+		ProcessStack:           m.ProcessStack.Stats(),
+		AttentionQueue:         m.AttentionQueue.Stats(),
+		CommandTrie:            m.CommandTrie.Stats(),
+		RingBuffers:            rbStats,
+		TotalRingBufferEvicted: totalEvicted,
+		CollisionGuard:         m.CollisionGuard.Stats(),
+		TaskDAG:                m.TaskDAG.Stats(),
+	}
+}
+
+// KillAllAndExit implements FR-10 ([Kill All & Exit]): terminates all Windows process trees and quits.
+func (m *Manager) KillAllAndExit() {
+	m.allowExit.Store(true)
+	m.Shutdown()
+
+	m.mu.RLock()
+	quit := m.quitFn
+	m.mu.RUnlock()
+	if quit != nil {
+		quit()
+	}
 }
 
 // ChangeDirectory updates the active working directory and notifies the frontend.
@@ -266,26 +690,73 @@ func (m *Manager) ChangeDirectory(target string) error {
 
 	m.mu.Lock()
 	m.cwd = resolved
+	m.workspaceTag = filepath.Base(resolved)
 	m.mu.Unlock()
 
 	emit("pty:cwd", map[string]string{"cwd": resolved})
 	return nil
 }
 
-// Shutdown terminates any running foreground or stacked sessions cleanly.
+// Shutdown terminates every running foreground and stacked process tree cleanly (FR-9).
 func (m *Manager) Shutdown() {
 	m.mu.Lock()
-	fg := m.activeFg
-	m.activeFg = nil
+	sessions := make([]*pty.Session, 0, len(m.procs)+1)
+	if m.activeFg != nil {
+		m.activeFg.mu.Lock()
+		if m.activeFg.timer != nil {
+			m.activeFg.timer.Stop()
+		}
+		if m.activeFg.session != nil && !m.activeFg.exited {
+			sessions = append(sessions, m.activeFg.session)
+		}
+		m.activeFg.mu.Unlock()
+		m.activeFg = nil
+	}
+	for _, mp := range m.procs {
+		mp.mu.Lock()
+		if mp.timer != nil {
+			mp.timer.Stop()
+		}
+		if mp.session != nil && !mp.exited {
+			sessions = append(sessions, mp.session)
+		}
+		mp.mu.Unlock()
+	}
 	m.mu.Unlock()
 
-	if fg != nil {
-		_ = fg.Kill()
+	var wg sync.WaitGroup
+	for _, s := range sessions {
+		wg.Add(1)
+		go func(sess *pty.Session) {
+			defer wg.Done()
+			_ = sess.Kill()
+		}(s)
 	}
+	wg.Wait()
+}
+
+func (m *Manager) listProcessPayloadsLocked() []ProcessStatePayload {
+	procs := m.ProcessStack.List()
+	out := make([]ProcessStatePayload, 0, len(procs))
+	for _, p := range procs {
+		urgency := dsa.PriorityRunning.String()
+		reason := ""
+		if mp, ok := m.procs[p.ID]; ok {
+			mp.mu.Lock()
+			urgency = mp.urgency.String()
+			reason = mp.reason
+			mp.mu.Unlock()
+		}
+		out = append(out, ProcessStatePayload{
+			Process:       p,
+			Urgency:       urgency,
+			UrgencyReason: reason,
+		})
+	}
+	return out
 }
 
 func (m *Manager) tryResolveCD(cmd, currentCwd string) (string, bool) {
-	// Support drive switch like "D:" or "C:"
 	if len(cmd) == 2 && cmd[1] == ':' && ((cmd[0] >= 'a' && cmd[0] <= 'z') || (cmd[0] >= 'A' && cmd[0] <= 'Z')) {
 		return strings.ToUpper(cmd) + `\`, true
 	}
