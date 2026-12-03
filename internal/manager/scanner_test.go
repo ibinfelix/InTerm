@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"interm/internal/dsa"
+	"interm/internal/workspace"
 )
 
 func TestScanProcessTailDecisionsPortsAndErrors(t *testing.T) {
@@ -88,6 +89,8 @@ func TestCollisionGuardPreSpawnAndStatsAlias(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewManager failed: %v", err)
 	}
+	mgr.wsStore = workspace.NewStore(t.TempDir())
+	mgr.historyStore = NewHistoryStore(filepath.Join(t.TempDir(), "history.json"))
 	defer mgr.Shutdown()
 
 	// :stats triggers DSA Inspector toggle without spawning a process

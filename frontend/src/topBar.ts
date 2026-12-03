@@ -4,19 +4,23 @@ export interface TopBarCallbacks {
   onFocus: (processId: string) => void;
   onRestart: (processId: string) => void;
   onKillOrDismiss: (processId: string) => void;
+  onReorder: (sourceId: string, targetId: string, after: boolean) => void;
 }
 
 /**
- * Top Process Stack Bar (Section 3.2, FR-3, FR-4, FR-5, FR-6):
- * Displays liquid glass pills for active & exited background processes
- * with status dot, workspace tag (when multi-workspace), command label,
- * listening port badge, live elapsed timer, urgency pulse, and quick controls.
+ * Top Process Stack Bar (Section 3.2, FR-3..FR-6, FS3):
+ * - In-place DOM reconciliation (animations play ONLY when new pills enter)
+ * - Right-click on any pill immediately kills/dismisses it (FS3)
+ * - HTML5 drag-and-drop reordering synced to ProcessStack in O(1) (FS3)
+ * - Smooth activity auto-promotion syncing when a background pill outputs data (FS3)
  */
 export class TopBar {
   private container: HTMLDivElement;
   private items = new Map<string, ProcessStatePayload>();
+  private pillEls = new Map<string, HTMLDivElement>();
   private order: string[] = [];
   private activeId: string | null = null;
+  private draggingId: string | null = null;
   private callbacks: TopBarCallbacks;
   private ticker: number;
 
@@ -28,46 +32,93 @@ export class TopBar {
 
   public setAll(list: ProcessStatePayload[]): void {
     this.items.clear();
+    this.pillEls.clear();
     this.order = [];
+    this.container.innerHTML = "";
     for (const item of list) {
       this.items.set(item.process.id, item);
       this.order.push(item.process.id);
     }
-    this.render();
+    this.reconcile(false);
   }
 
   public upsert(payload: ProcessStatePayload): void {
     const id = payload.process.id;
-    if (!this.items.has(id)) {
+    const isNew = !this.items.has(id);
+    if (isNew) {
       this.order.push(id);
     }
     this.items.set(id, payload);
-    this.render();
+    this.reconcile(isNew);
 
     if (payload.autoDismissSec && payload.autoDismissSec > 0) {
       window.setTimeout(() => {
-        const el = this.container.querySelector(`[data-proc-id="${id}"]`);
-        el?.classList.add("fading-out");
+        this.pillEls.get(id)?.classList.add("fading-out");
       }, Math.max(200, (payload.autoDismissSec - 0.35) * 1000));
+    }
+  }
+
+  public applyOrder(nextOrder: string[], promotedId?: string): void {
+    if (!Array.isArray(nextOrder) || nextOrder.length === 0) return;
+
+    // Keep only IDs we currently know about, preserving backend canonical order
+    const valid = nextOrder.filter((id) => this.items.has(id));
+    for (const id of this.order) {
+      if (!valid.includes(id) && this.items.has(id)) {
+        valid.push(id);
+      }
+    }
+    this.order = valid;
+
+    // Reposition existing pill DOM elements cleanly without recreating them
+    for (const id of this.order) {
+      const el = this.pillEls.get(id);
+      if (el) {
+        this.container.appendChild(el);
+      }
+    }
+    this.reconcile(false);
+
+    if (promotedId) {
+      const el = this.pillEls.get(promotedId);
+      if (el) {
+        el.classList.remove("pill-activity");
+        void el.offsetWidth; // Force reflow so brief flash triggers cleanly
+        el.classList.add("pill-activity");
+        el.addEventListener("animationend", () => el.classList.remove("pill-activity"), { once: true });
+      }
     }
   }
 
   public remove(processId: string): void {
     this.items.delete(processId);
     this.order = this.order.filter((id) => id !== processId);
+    const el = this.pillEls.get(processId);
+    if (el) {
+      el.remove();
+      this.pillEls.delete(processId);
+    }
     if (this.activeId === processId) {
       this.activeId = null;
     }
-    this.render();
+    this.reconcile(false);
   }
 
   public setActive(processId: string | null): void {
     this.activeId = processId;
-    this.render();
+    for (const [id, el] of this.pillEls.entries()) {
+      el.classList.toggle("active", id === this.activeId);
+    }
   }
 
   public get(processId: string): ProcessStatePayload | undefined {
     return this.items.get(processId);
+  }
+
+  public listAll(): ProcessStatePayload[] {
+    return this.order
+      .map((id) => this.items.get(id))
+      .filter((p): p is ProcessStatePayload => Boolean(p));
   }
 
   public getByPosition(oneBasedIndex: number): ProcessStatePayload | undefined {
@@ -97,7 +148,7 @@ export class TopBar {
     window.clearInterval(this.ticker);
   }
 
-  private render(): void {
+  private reconcile(animateNew: boolean): void {
     const uniqueWorkspaces = new Set<string>();
     for (const id of this.order) {
       const ws = this.items.get(id)?.process.workspaceTag;
@@ -105,28 +156,146 @@ export class TopBar {
     }
     const showWorkspaceTags = uniqueWorkspaces.size > 1;
 
-    this.container.innerHTML = "";
-
     this.order.forEach((id, idx) => {
       const payload = this.items.get(id);
       if (!payload) return;
-      const p = payload.process;
 
-      const pill = document.createElement("div");
-      pill.className = "process-pill";
-      pill.dataset.procId = id;
-      pill.title = `${p.command}\nCWD: ${p.cwd}\nStatus: ${p.status}${payload.urgencyReason ? `\nAttention: ${payload.urgencyReason}` : ""}`;
-
-      if (this.activeId === id) pill.classList.add("active");
-      if (p.status === "EXITED") pill.classList.add("exited");
-      if (p.status === "CRASHED") pill.classList.add("crashed");
-      if (p.status === "RUNNING" && payload.urgency === "AWAITING_DECISION") {
-        pill.classList.add("pulse-decision");
-      } else if (payload.urgency === "ERROR" || payload.urgency === "CONFLICT") {
-        pill.classList.add("pulse-error");
+      let pill = this.pillEls.get(id);
+      if (!pill) {
+        pill = this.createPillElement(id, animateNew);
+        this.pillEls.set(id, pill);
+        this.container.appendChild(pill);
       }
 
-      const dotClass =
+      this.patchPillElement(pill, payload, idx, showWorkspaceTags);
+    });
+  }
+
+  private clearDropIndicators(): void {
+    for (const el of this.pillEls.values()) {
+      el.classList.remove("drag-over-left", "drag-over-right");
+    }
+  }
+
+  private createPillElement(id: string, animate: boolean): HTMLDivElement {
+    const pill = document.createElement("div");
+    pill.className = animate ? "process-pill pill-entering" : "process-pill";
+    pill.dataset.procId = id;
+    pill.draggable = true;
+
+    if (animate) {
+      pill.addEventListener("animationend", () => pill.classList.remove("pill-entering"), { once: true });
+    }
+
+    pill.innerHTML = `
+      <span class="status-dot" data-role="dot"></span>
+      <span class="pill-idx" data-role="idx"></span>
+      <span class="pill-tag hidden" data-role="ws"></span>
+      <span class="pill-label" data-role="label"></span>
+      <span class="pill-port hidden" data-role="port"></span>
+      <span class="pill-elapsed" data-role="elapsed"></span>
+      <span class="pill-quick-actions">
+        <button class="pill-action-btn" data-action="restart" title="Restart (Ctrl+Shift+R)">↻</button>
+        <button class="pill-action-btn danger" data-action="kill" title="Close / Kill (Ctrl+W or Right-Click)">×</button>
+      </span>
+    `;
+
+    // Left click: toggle focus drawer or quick-control button
+    pill.addEventListener("click", (ev) => {
+      const target = ev.target as HTMLElement;
+      const btn = target.closest<HTMLButtonElement>("[data-action]");
+      if (btn) {
+        ev.stopPropagation();
+        if (btn.dataset.action === "restart") {
+          this.callbacks.onRestart(id);
+        } else if (btn.dataset.action === "kill") {
+          this.callbacks.onKillOrDismiss(id);
+        }
+        return;
+      }
+      this.callbacks.onFocus(id);
+    });
+
+    // Right click: immediately kill/dismiss pill (FS3)
+    pill.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.callbacks.onKillOrDismiss(id);
+    });
+
+    // Drag-and-drop pill reordering (FS3)
+    pill.addEventListener("dragstart", (ev) => {
+      this.draggingId = id;
+      pill.classList.add("dragging");
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", id);
+      }
+    });
+
+    pill.addEventListener("dragover", (ev) => {
+      if (!this.draggingId || this.draggingId === id) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) {
+        ev.dataTransfer.dropEffect = "move";
+      }
+      const rect = pill.getBoundingClientRect();
+      const after = ev.clientX > rect.left + rect.width / 2;
+      this.clearDropIndicators();
+      pill.classList.add(after ? "drag-over-right" : "drag-over-left");
+    });
+
+    pill.addEventListener("dragleave", () => {
+      pill.classList.remove("drag-over-left", "drag-over-right");
+    });
+
+    pill.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      const sourceId = this.draggingId || ev.dataTransfer?.getData("text/plain");
+      this.clearDropIndicators();
+      if (!sourceId || sourceId === id) return;
+
+      const rect = pill.getBoundingClientRect();
+      const after = ev.clientX > rect.left + rect.width / 2;
+
+      // Update local order immediately for zero-latency feel, then persist to ProcessStack
+      const without = this.order.filter((item) => item !== sourceId);
+      const targetIdx = without.indexOf(id);
+      if (targetIdx !== -1) {
+        without.splice(after ? targetIdx + 1 : targetIdx, 0, sourceId);
+        this.applyOrder(without);
+        this.callbacks.onReorder(sourceId, id, after);
+      }
+    });
+
+    pill.addEventListener("dragend", () => {
+      this.draggingId = null;
+      pill.classList.remove("dragging");
+      this.clearDropIndicators();
+    });
+
+    return pill;
+  }
+
+  private patchPillElement(
+    pill: HTMLDivElement,
+    payload: ProcessStatePayload,
+    idx: number,
+    showWorkspaceTags: boolean,
+  ): void {
+    const p = payload.process;
+
+    pill.title = `${p.command}\nCWD: ${p.cwd}\nStatus: ${p.status}${payload.urgencyReason ? `\nAttention: ${payload.urgencyReason}` : ""}\nLeft-click: Toggle · Right-click: Close/Kill · Drag: Reorder`;
+
+    pill.classList.toggle("active", this.activeId === p.id);
+    pill.classList.toggle("exited", p.status === "EXITED");
+    pill.classList.toggle("crashed", p.status === "CRASHED");
+    pill.classList.toggle("pulse-decision", p.status === "RUNNING" && payload.urgency === "AWAITING_DECISION");
+    pill.classList.toggle("pulse-error", payload.urgency === "ERROR" || payload.urgency === "CONFLICT");
+
+    const dot = pill.querySelector<HTMLElement>('[data-role="dot"]');
+    if (dot) {
+      dot.className =
         p.status === "CRASHED" || payload.urgency === "ERROR" || payload.urgency === "CONFLICT"
           ? "status-dot error"
           : p.status === "EXITED"
@@ -134,45 +303,47 @@ export class TopBar {
             : payload.urgency === "AWAITING_DECISION"
               ? "status-dot decision"
               : "status-dot";
+    }
 
-      const parts: string[] = [
-        `<span class="${dotClass}"></span>`,
-        idx < 9 ? `<span class="pill-idx">${idx + 1}</span>` : "",
-        showWorkspaceTags && p.workspaceTag ? `<span class="pill-tag">${escapeHTML(p.workspaceTag)}</span>` : "",
-        `<span class="pill-label">${escapeHTML(p.label || p.command)}</span>`,
-        p.port ? `<span class="pill-port">:${p.port}</span>` : "",
-        `<span class="pill-elapsed" data-elapsed-id="${id}">${formatElapsed(p.startedAt, p.endedAt)}</span>`,
-        `<span class="pill-quick-actions">
-          <button class="pill-action-btn" data-action="restart" title="Restart (Alt+R)">↻</button>
-          <button class="pill-action-btn danger" data-action="kill" title="${p.status === "RUNNING" ? "Kill (Alt+K)" : "Dismiss (Alt+K)"}">×</button>
-        </span>`,
-      ];
-      pill.innerHTML = parts.join("");
+    const idxEl = pill.querySelector<HTMLElement>('[data-role="idx"]');
+    if (idxEl) {
+      idxEl.textContent = idx < 9 ? String(idx + 1) : "";
+      idxEl.classList.toggle("hidden", idx >= 9);
+    }
 
-      pill.addEventListener("click", (ev) => {
-        const target = ev.target as HTMLElement;
-        const btn = target.closest<HTMLButtonElement>("[data-action]");
-        if (btn) {
-          ev.stopPropagation();
-          if (btn.dataset.action === "restart") {
-            this.callbacks.onRestart(id);
-          } else if (btn.dataset.action === "kill") {
-            this.callbacks.onKillOrDismiss(id);
-          }
-          return;
-        }
-        this.callbacks.onFocus(id);
-      });
+    const wsEl = pill.querySelector<HTMLElement>('[data-role="ws"]');
+    if (wsEl) {
+      wsEl.textContent = p.workspaceTag || "";
+      wsEl.classList.toggle("hidden", !(showWorkspaceTags && p.workspaceTag));
+    }
 
-      this.container.appendChild(pill);
-    });
+    const labelEl = pill.querySelector<HTMLElement>('[data-role="label"]');
+    if (labelEl) {
+      labelEl.textContent = p.label || p.command;
+    }
+
+    const portEl = pill.querySelector<HTMLElement>('[data-role="port"]');
+    if (portEl) {
+      portEl.textContent = p.port ? `:${p.port}` : "";
+      portEl.classList.toggle("hidden", !p.port);
+    }
+
+    const elapsedEl = pill.querySelector<HTMLElement>('[data-role="elapsed"]');
+    if (elapsedEl) {
+      elapsedEl.textContent = formatElapsed(p.startedAt, p.endedAt);
+    }
+
+    const killBtn = pill.querySelector<HTMLButtonElement>('[data-action="kill"]');
+    if (killBtn) {
+      killBtn.title = p.status === "RUNNING" ? "Kill Process (Ctrl+W or Right-Click)" : "Dismiss Pill (Ctrl+W or Right-Click)";
+    }
   }
 
   private updateElapsedTimers(): void {
     for (const id of this.order) {
       const payload = this.items.get(id);
       if (!payload || payload.process.status !== "RUNNING") continue;
-      const el = this.container.querySelector<HTMLElement>(`[data-elapsed-id="${id}"]`);
+      const el = this.pillEls.get(id)?.querySelector<HTMLElement>('[data-role="elapsed"]');
       if (el) {
         el.textContent = formatElapsed(payload.process.startedAt, payload.process.endedAt);
       }
@@ -191,12 +362,4 @@ export function formatElapsed(startedAt: string, endedAt?: string): string {
   if (min < 60) return `${min}m${rem < 10 ? "0" : ""}${rem}s`;
   const hrs = Math.floor(min / 60);
   return `${hrs}h${min % 60}m`;
-}
-
-function escapeHTML(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }

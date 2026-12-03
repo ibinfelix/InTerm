@@ -15,24 +15,34 @@ import (
 )
 
 type managedProc struct {
-	id           string
-	command      string
-	label        string
-	cwd          string
-	session      *pty.Session
-	ring         *dsa.RingBuffer
-	rawReplay    strings.Builder
-	partial      string
-	stacked      bool
-	exited       bool
-	dismissed    bool
-	port         int
-	urgency      dsa.AttentionPriority
-	reason       string
-	lastOutputAt time.Time
-	timer        *time.Timer
-	idleTimer    *time.Timer
-	mu           sync.Mutex
+	id            string
+	command       string
+	label         string
+	cwd           string
+	wsTag         string
+	session       *pty.Session
+	ring          *dsa.RingBuffer
+	rawReplay     strings.Builder
+	partial       string
+	stacked       bool
+	inlineOnly    bool
+	timerStarted  bool
+	timeoutMs     int
+	exited        bool
+	dismissed     bool
+	port          int
+	urgency              dsa.AttentionPriority
+	reason               string
+	lastOutputAt         time.Time
+	lastPromotedAt       time.Time
+	suppressPromoteUntil time.Time
+	exitCode             int
+	exitCh               chan int
+	readyCh              chan struct{}
+	readyOnce            sync.Once
+	timer                *time.Timer
+	idleTimer     *time.Timer
+	mu            sync.Mutex
 }
 
 // Manager orchestrates ConPTY sessions, all six /internal/dsa/ structures,
@@ -44,7 +54,7 @@ type Manager struct {
 	shell        pty.ShellResolution
 	emit         EventEmitter
 	quitFn       func()
-	backdropFn   func(BackdropMode)
+	backdropFn   func(BackdropMode, ThemeMode)
 	pickDirFn    func() (string, error)
 	settings     Settings
 	historyStore *HistoryStore
@@ -60,6 +70,8 @@ type Manager struct {
 
 	activeFg  *managedProc
 	procs     map[string]*managedProc
+	mainRing  *dsa.RingBuffer
+	lastMainOut string
 	idSeq     atomic.Uint64
 	history   []string
 	cols      int
@@ -102,6 +114,7 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		wsStore:        workspace.NewStore(""),
 		detector:       workspace.NewDetector(),
 		procs:          make(map[string]*managedProc),
+		mainRing:       dsa.NewRingBuffer(dsa.DefaultRingBufferCapacity),
 		cols:           120,
 		rows:           30,
 		ProcessStack:   dsa.NewProcessStack(),
@@ -122,6 +135,9 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		}
 		if savedSettings.WindowBackdrop == "" {
 			savedSettings.WindowBackdrop = BackdropAcrylic
+		}
+		if savedSettings.Theme != ThemeLight && savedSettings.Theme != ThemeDark {
+			savedSettings.Theme = ThemeLight
 		}
 		if len(savedSettings.InstantStackKeywords) == 0 {
 			savedSettings.InstantStackKeywords = DefaultSettings().InstantStackKeywords
@@ -165,8 +181,8 @@ func (m *Manager) SetQuitFunc(fn func()) {
 	m.quitFn = fn
 }
 
-// SetBackdropFunc registers the live Windows backdrop switcher for FR-17.
-func (m *Manager) SetBackdropFunc(fn func(BackdropMode)) {
+// SetBackdropFunc registers the live Windows backdrop & Light/Dark material switcher for FR-17 / S4.
+func (m *Manager) SetBackdropFunc(fn func(BackdropMode, ThemeMode)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.backdropFn = fn
@@ -228,6 +244,9 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 	if next.WindowBackdrop == "" {
 		next.WindowBackdrop = BackdropAcrylic
 	}
+	if next.Theme != ThemeLight && next.Theme != ThemeDark {
+		next.Theme = ThemeLight
+	}
 	m.settings = next
 	emit := m.emit
 	backdropFn := m.backdropFn
@@ -238,7 +257,7 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 		_ = wsStore.SaveSettingsJSON(next)
 	}
 	if backdropFn != nil {
-		backdropFn(next.WindowBackdrop)
+		backdropFn(next.WindowBackdrop, next.Theme)
 	}
 	emit("settings:updated", next)
 	return next
@@ -356,9 +375,13 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		}
 	}
 
-	// FR-7 Collision Guardrail pre-spawn check
+	// FR-7 Collision Guardrail pre-spawn check (key named VS Code tasks by label so distinct tasks don't false-collide)
+	guardSig := trimmed
+	if customLabel != "" {
+		guardSig = customLabel
+	}
 	if !bypassCollision {
-		if match, conflict := m.CollisionGuard.CheckCommand(cwd, trimmed); conflict {
+		if match, conflict := m.CollisionGuard.CheckCommand(cwd, guardSig); conflict {
 			existingLabel := trimmed
 			if existing, ok := m.ProcessStack.Get(match.ExistingProcessID); ok {
 				existingLabel = existing.Label
@@ -379,26 +402,40 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 	m.recordHistory(trimmed)
 
 	instantStack := forceStack || m.MatchesInstantStackKeyword(trimmed)
+	inlineOnly := !instantStack && isInlineOnlyCommand(trimmed)
 	label := customLabel
 	if label == "" {
 		label = trimmed
 	}
 
+	if timeoutMs <= 0 {
+		timeoutMs = 1500
+	}
+
 	procID := fmt.Sprintf("proc-%d", m.idSeq.Add(1))
 	mp := &managedProc{
-		id:      procID,
-		command: trimmed,
-		label:   label,
-		cwd:     cwd,
-		ring:    dsa.NewRingBuffer(dsa.DefaultRingBufferCapacity),
-		stacked: instantStack,
-		urgency: dsa.PriorityRunning,
+		id:         procID,
+		command:    trimmed,
+		label:      label,
+		cwd:        cwd,
+		wsTag:      wsTag,
+		ring:       dsa.NewRingBuffer(dsa.DefaultRingBufferCapacity),
+		stacked:    instantStack,
+		inlineOnly: inlineOnly,
+		timeoutMs:  timeoutMs,
+		urgency:    dsa.PriorityRunning,
+		exitCh:     make(chan int, 1),
+		readyCh:    make(chan struct{}),
 	}
 
 	if !instantStack {
 		emit("pty:output", OutputPayload{
 			TargetID: "main",
 			Data:     fmt.Sprintf("\r\n\x1b[38;5;81m❯\x1b[0m \x1b[1m%s\x1b[0m\r\n", trimmed),
+		})
+		emit("pty:fg_started", map[string]any{
+			"command":     trimmed,
+			"interactive": isInteractiveInlineCommand(trimmed),
 		})
 	}
 
@@ -440,18 +477,9 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		return ExecuteResult{Started: true, Stacked: true, ProcessID: procID}
 	}
 
-	// Start FR-3 Grace Period Timer (default 1500ms)
-	if timeoutMs <= 0 {
-		timeoutMs = 1500
-	}
-	mp.mu.Lock()
-	if !mp.exited {
-		mp.timer = time.AfterFunc(time.Duration(timeoutMs)*time.Millisecond, func() {
-			m.promoteToStack(mp, wsTag, sess.PID(), true)
-		})
-	}
-	mp.mu.Unlock()
-
+	// Note: For non-inline commands, the FR-3 grace period timer begins once PowerShell
+	// emits StartSentinel (in handleChunk), so cold shell startup time (~1s on Windows)
+	// never falsely detaches short commands like `dir` or `git branch`.
 	return ExecuteResult{Started: true, Stacked: false, ProcessID: procID}
 }
 
@@ -486,7 +514,11 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 		Label:     mp.label,
 		Priority:  dsa.PriorityRunning,
 	})
-	m.CollisionGuard.RegisterCommand(mp.id, mp.cwd, mp.command)
+	guardSig := mp.command
+	if mp.label != "" && mp.label != mp.command {
+		guardSig = mp.label
+	}
+	m.CollisionGuard.RegisterCommand(mp.id, mp.cwd, guardSig)
 
 	m.mu.Lock()
 	if m.activeFg == mp {
@@ -496,11 +528,8 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 	m.mu.Unlock()
 
 	if fromTimer {
-		pos := m.ProcessStack.Len()
-		emit("pty:output", OutputPayload{
-			TargetID: "main",
-			Data:     fmt.Sprintf("\r\n\x1b[38;5;81m↳ Detached to Process Stack [Alt+%d]: %s\x1b[0m\r\n", pos, mp.label),
-		})
+		// Pill animates directly into Top Process Stack Bar without writing extra lines
+		// into the main viewport (preserves main pane scroll position per FS1).
 	}
 
 	emit("process:added", ProcessStatePayload{
@@ -513,18 +542,51 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 func (m *Manager) handleChunk(mp *managedProc, data []byte) {
 	text := string(data)
 
+	// Detect & strip invisible post-boot start sentinel so FR-3 grace timer only measures
+	// actual command runtime (excluding Windows PowerShell cold-start overhead).
+	sawStart := false
+	if strings.Contains(text, pty.StartSentinel) {
+		sawStart = true
+		text = strings.ReplaceAll(text, pty.StartSentinel, "")
+	}
+
 	mp.mu.Lock()
+	if sawStart && !mp.stacked && !mp.inlineOnly && !mp.timerStarted && !mp.exited {
+		mp.timerStarted = true
+		wsTag := mp.wsTag
+		ms := mp.timeoutMs
+		if ms <= 0 {
+			ms = 1500
+		}
+		mp.timer = time.AfterFunc(time.Duration(ms)*time.Millisecond, func() {
+			mp.mu.Lock()
+			var pid int
+			if mp.session != nil {
+				pid = mp.session.PID()
+			}
+			mp.mu.Unlock()
+			m.promoteToStack(mp, wsTag, pid, true)
+		})
+	}
+
+	if text == "" {
+		mp.mu.Unlock()
+		return
+	}
+
 	// Append full raw bytes into replay buffer until promoted (capped reasonably at 256KB)
 	if !mp.stacked && mp.rawReplay.Len() < 256*1024 {
 		mp.rawReplay.WriteString(text)
 	}
 	// Ingest normalized lines into fixed-capacity RingBuffer (FR-3 / NFR Bounded Memory)
+	prevLines := mp.ring.Stats().TotalAppended
 	combined := mp.partial + strings.ReplaceAll(text, "\r\n", "\n")
 	lines := strings.Split(combined, "\n")
 	if len(lines) > 1 {
 		mp.ring.AppendLines(lines[:len(lines)-1])
 	}
 	mp.partial = lines[len(lines)-1]
+	newLinesAppended := mp.ring.Stats().TotalAppended > prevLines
 	mp.lastOutputAt = time.Now()
 	isStacked := mp.stacked
 	isExited := mp.exited
@@ -542,6 +604,15 @@ func (m *Manager) handleChunk(mp *managedProc, data []byte) {
 
 	if isStacked && !isExited {
 		m.scanAndNotify(mp, false)
+		// Check readiness signal for background prerequisite tasks (S4)
+		cleanText := strings.TrimSpace(StripANSI(text))
+		if cleanText != "" && looksReadyForDependents(cleanText) {
+			mp.signalReady()
+		}
+		// FS3 & S4: Promote pill ONLY on genuine new output lines, NEVER on drawer-open resize repaints
+		if newLinesAppended && cleanText != "" {
+			m.promoteOnActivity(mp)
+		}
 	}
 
 	m.mu.RLock()
@@ -580,6 +651,7 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
 	if scan.DetectedPort > 0 && scan.DetectedPort != oldPort {
 		newPort = scan.DetectedPort
 		changed = true
+		mp.signalReady()
 		if match, conflict := m.CollisionGuard.CheckPort(newPort, mp.id); conflict {
 			newUrgency = dsa.PriorityConflict
 			newReason = fmt.Sprintf("port :%d conflicts with %s", newPort, match.ExistingProcessID)
@@ -648,6 +720,7 @@ func (m *Manager) recordHistory(cmd string) {
 func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Duration) {
 	mp.mu.Lock()
 	mp.exited = true
+	mp.exitCode = exitCode
 	if mp.timer != nil {
 		mp.timer.Stop()
 		mp.timer = nil
@@ -663,6 +736,12 @@ func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Durati
 	isStacked := mp.stacked
 	mp.mu.Unlock()
 
+	mp.signalReady()
+	select {
+	case mp.exitCh <- exitCode:
+	default:
+	}
+
 	m.mu.Lock()
 	if m.activeFg == mp {
 		m.activeFg = nil
@@ -672,7 +751,20 @@ func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Durati
 	m.mu.Unlock()
 
 	if !isStacked {
+		// Record last foreground command's clean output for `@main` tagging (FS1)
+		tailLines := mp.ring.Tail(40)
+		cleanLines := make([]string, 0, len(tailLines))
+		for _, l := range tailLines {
+			if c := strings.TrimSpace(StripANSI(l)); c != "" {
+				cleanLines = append(cleanLines, c)
+			}
+		}
+
 		m.mu.Lock()
+		if len(cleanLines) > 0 {
+			m.mainRing.AppendLines(cleanLines)
+			m.lastMainOut = strings.Join(cleanLines, "\n")
+		}
 		delete(m.procs, mp.id)
 		m.mu.Unlock()
 
@@ -812,6 +904,10 @@ func (m *Manager) Resize(targetID string, cols, rows int) error {
 	}
 	mp.mu.Lock()
 	sess := mp.session
+	if targetID != "main" {
+		// Suppress ConPTY resize repaint from falsely triggering activity auto-promote (S4)
+		mp.suppressPromoteUntil = time.Now().Add(900 * time.Millisecond)
+	}
 	mp.mu.Unlock()
 	if sess == nil {
 		return nil
@@ -857,6 +953,54 @@ func (m *Manager) KillOrDismissProcess(processID string) bool {
 		_ = sess.Kill()
 	}
 	return m.DismissProcess(processID)
+}
+
+// ReorderProcess moves sourceID before or after targetID in ProcessStack in O(1) time (FS3).
+func (m *Manager) ReorderProcess(sourceID, targetID string, after bool) []string {
+	if err := m.ProcessStack.MoveRelative(sourceID, targetID, after); err != nil {
+		return m.ProcessStack.Stats().TraversalOrder
+	}
+	order := m.ProcessStack.Stats().TraversalOrder
+	m.mu.RLock()
+	emit := m.emit
+	m.mu.RUnlock()
+	emit("process:reordered", map[string]any{
+		"order": order,
+	})
+	return order
+}
+
+func (m *Manager) promoteOnActivity(mp *managedProc) {
+	if m.ProcessStack.Len() <= 1 || m.ProcessStack.HeadID() == mp.id {
+		return
+	}
+
+	now := time.Now()
+	mp.mu.Lock()
+	// Ignore ConPTY repaint bursts triggered when the user opens or resizes a pill drawer (S4)
+	if now.Before(mp.suppressPromoteUntil) {
+		mp.mu.Unlock()
+		return
+	}
+	// Debounce rapid bursts so two noisy servers don't thrash the bar every 16ms
+	if !mp.lastPromotedAt.IsZero() && now.Sub(mp.lastPromotedAt) < 400*time.Millisecond {
+		mp.mu.Unlock()
+		return
+	}
+	mp.lastPromotedAt = now
+	mp.mu.Unlock()
+
+	if err := m.ProcessStack.Promote(mp.id); err != nil {
+		return
+	}
+	order := m.ProcessStack.Stats().TraversalOrder
+	m.mu.RLock()
+	emit := m.emit
+	m.mu.RUnlock()
+	emit("process:reordered", map[string]any{
+		"order":      order,
+		"promotedId": mp.id,
+	})
 }
 
 // DismissProcess removes a process pill from ProcessStack, AttentionQueue, and CollisionGuard.
@@ -905,6 +1049,54 @@ func (m *Manager) GetProcessTail(processID string, n int) []string {
 		return []string{}
 	}
 	return mp.ring.Tail(n)
+}
+
+// GetLastOutput returns the latest ANSI-stripped output snippet for `@` tagging (FS1):
+// supports targetID == "main" (main terminal last output) or any stacked processID.
+func (m *Manager) GetLastOutput(targetID string, maxLines int) string {
+	if maxLines <= 0 {
+		maxLines = 15
+	}
+	if targetID == "main" {
+		m.mu.RLock()
+		last := m.lastMainOut
+		m.mu.RUnlock()
+		if last != "" {
+			lines := strings.Split(last, "\n")
+			if len(lines) > maxLines {
+				lines = lines[len(lines)-maxLines:]
+			}
+			return strings.Join(lines, "\n")
+		}
+		tail := m.mainRing.Tail(maxLines)
+		return strings.Join(tail, "\n")
+	}
+
+	m.mu.RLock()
+	mp := m.procs[targetID]
+	m.mu.RUnlock()
+	if mp == nil {
+		return ""
+	}
+
+	mp.mu.Lock()
+	tail := mp.ring.Tail(maxLines * 2)
+	partial := mp.partial
+	mp.mu.Unlock()
+
+	clean := make([]string, 0, len(tail)+1)
+	for _, l := range tail {
+		if s := strings.TrimSpace(StripANSI(l)); s != "" {
+			clean = append(clean, s)
+		}
+	}
+	if s := strings.TrimSpace(StripANSI(partial)); s != "" {
+		clean = append(clean, s)
+	}
+	if len(clean) > maxLines {
+		clean = clean[len(clean)-maxLines:]
+	}
+	return strings.Join(clean, "\n")
 }
 
 // GetDSAStats returns a unified read-only telemetry snapshot of all 6 DSA modules (FR-11).
@@ -1069,4 +1261,101 @@ func (m *Manager) tryResolveCD(cmd, currentCwd string) (string, bool) {
 		return currentCwd, true
 	}
 	return rest, true
+}
+
+func (mp *managedProc) signalReady() {
+	mp.readyOnce.Do(func() {
+		if mp.readyCh != nil {
+			close(mp.readyCh)
+		}
+	})
+}
+
+func looksReadyForDependents(cleanLine string) bool {
+	lower := strings.ToLower(cleanLine)
+	for _, cue := range []string{
+		"ready to accept connections",
+		"database system is ready",
+		"listening on",
+		"started successfully",
+		"server running",
+		"ready in ",
+		"healthy",
+		"now listening on",
+		"waiting for connections",
+	} {
+		if strings.Contains(lower, cue) {
+			return true
+		}
+	}
+	return false
+}
+
+// isInlineOnlyCommand identifies read-only, listing, search, pager, and help commands
+// (e.g., dir, tree, git branch, man, get-help, less, --help, -h) that should stay in
+// the main viewport without auto-promoting into a Top Bar pill unless Ctrl+Enter is used (S5).
+func isInlineOnlyCommand(cmd string) bool {
+	fields := strings.Fields(strings.ToLower(strings.TrimSpace(cmd)))
+	if len(fields) == 0 {
+		return false
+	}
+
+	// Universal help-wordbank flag check anywhere in the command (e.g. `git commit --help`, `docker -h`, `go help build`)
+	for i, tok := range fields {
+		switch tok {
+		case "--help", "-h", "-?", "/?", "man", "get-help":
+			return true
+		case "help":
+			if i == 0 || i == 1 {
+				return true
+			}
+		}
+	}
+
+	head := fields[0]
+	switch head {
+	case "dir", "ls", "gci", "get-childitem", "tree", "pwd", "gl", "get-location",
+		"cat", "type", "gc", "get-content", "echo", "write-output", "write-host",
+		"whoami", "hostname", "where", "where.exe", "which", "ipconfig", "env",
+		"get-item", "get-process", "ps", "cls", "clear",
+		"man", "help", "get-help", "less", "more", "head", "rg", "grep",
+		"findstr", "select-string", "tldr", "info", "systeminfo", "netstat",
+		"get-command", "gcm", "get-alias", "gal", "get-member", "gm":
+		return true
+	case "tail":
+		// Keep `tail` inline unless following (`-f` / `--follow` / `-wait`)
+		for _, f := range fields[1:] {
+			if f == "-f" || f == "--follow" || f == "-wait" {
+				return false
+			}
+		}
+		return true
+	case "git":
+		if len(fields) >= 2 {
+			switch fields[1] {
+			case "status", "branch", "log", "diff", "show", "remote", "tag", "rev-parse", "config", "stash", "help":
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isInteractiveInlineCommand identifies inline commands (like man, less, more, get-help,
+// git log/diff) that typically open an interactive pager expecting direct keyboard input
+// (arrows, Space, Enter, q, Ctrl+C) in the main xterm.js viewport (S5).
+func isInteractiveInlineCommand(cmd string) bool {
+	fields := strings.Fields(strings.ToLower(strings.TrimSpace(cmd)))
+	if len(fields) == 0 {
+		return false
+	}
+	switch fields[0] {
+	case "man", "get-help", "less", "more", "help":
+		return true
+	case "git":
+		if len(fields) >= 2 && (fields[1] == "log" || fields[1] == "diff" || fields[1] == "show" || fields[1] == "help") {
+			return true
+		}
+	}
+	return false
 }

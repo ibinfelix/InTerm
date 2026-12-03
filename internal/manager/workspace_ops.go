@@ -72,7 +72,27 @@ func (m *Manager) RefreshWorkspace() WorkspaceState {
 		} else {
 			tasks = parsed.Tasks
 			defaultLabel = parsed.DefaultLabel
-			if dagErr := m.TaskDAG.LoadTasks(tasks); dagErr != nil {
+			// Filter any external dependsOn references not declared in tasks.json so all defined
+			// tasks still load into TaskDAG (while preserving all internal edges for cycle detection).
+			known := make(map[string]struct{}, len(tasks))
+			for _, t := range tasks {
+				known[t.Label] = struct{}{}
+			}
+			dagNodes := make([]dsa.TaskNode, len(tasks))
+			for i, t := range tasks {
+				cp := t
+				if len(t.DependsOn) > 0 {
+					filtered := make([]string, 0, len(t.DependsOn))
+					for _, dep := range t.DependsOn {
+						if _, ok := known[dep]; ok {
+							filtered = append(filtered, dep)
+						}
+					}
+					cp.DependsOn = filtered
+				}
+				dagNodes[i] = cp
+			}
+			if dagErr := m.TaskDAG.LoadTasks(dagNodes); dagErr != nil {
 				taskErrStr = dagErr.Error()
 			}
 			taskCmds := make([]string, 0, len(tasks))
@@ -150,8 +170,6 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 	m.mu.RLock()
 	emit := m.emit
 	wsRoot := m.wsInfo.Root
-	shellPath := m.shell.Path
-	cols, rows := m.cols, m.rows
 	m.mu.RUnlock()
 
 	targetTask, ok := m.TaskDAG.GetTask(targetLabel)
@@ -178,62 +196,187 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 		return ExecuteResult{Started: false, Error: errText}
 	}
 
-	// Execute prerequisite waves (all levels before the final target wave) synchronously in a goroutine
+	// Execute prerequisite waves honoring strict topological dependency ordering (S4):
+	// Every task strictly waits for all of its own prerequisites in TaskDAG before starting.
+	// - Finite prerequisites (e.g., `docker compose up -d`, `db:start`, `build`) run to completion
+	//   and must exit with code 0 before dependents launch.
+	// - Background prerequisites (`isBackground: true`, e.g., DB daemon) launch into their own pill
+	//   and signal readiness (detected listening port, ready log cue, or 2.5s warmup) before
+	//   dependents launch.
+	// - Leaf tasks of a parallel compound task launch simultaneously into separate Top Bar pills
+	//   once their respective prerequisites are satisfied.
 	if len(levels) > 1 {
-		prereqWaves := levels[:len(levels)-1]
-		emit("pty:output", OutputPayload{
-			TargetID: "main",
-			Data:     fmt.Sprintf("\r\n\x1b[38;5;81m[TaskDAG]\x1b[0m Running prerequisites for \x1b[1m%s\x1b[0m (%s)\r\n", targetLabel, targetTask.DependsOrder),
-		})
+		// Determine which tasks have a downstream task depending on them (excluding empty composite root)
+		hasRealDependents := make(map[string]bool)
+		allTaskSet := make(map[string]bool)
+		for _, wave := range levels {
+			for _, lbl := range wave {
+				allTaskSet[lbl] = true
+			}
+		}
+		for lbl := range allTaskSet {
+			t, ok := m.TaskDAG.GetTask(lbl)
+			if !ok {
+				continue
+			}
+			// If this task is the composite target with no command, its direct deps are leaf services
+			// unless another task with a command ALSO depends on them.
+			if lbl == targetLabel && strings.TrimSpace(workspace.FormatTaskCommand(t)) == "" {
+				continue
+			}
+			for _, dep := range t.DependsOn {
+				if allTaskSet[dep] {
+					hasRealDependents[dep] = true
+				}
+			}
+		}
 
+		// Launch immediate Wave-0 leaf tasks synchronously if there are NO multi-hop dependencies
+		// (preserves instant UI/test pill creation for flat parallel tasks like `dev-all -> [api, web]`).
+		if len(levels) == 2 && targetTask.DependsOrder == "parallel" && strings.TrimSpace(workspace.FormatTaskCommand(targetTask)) == "" {
+			launchedAny := false
+			for _, depLabel := range levels[0] {
+				depTask, exists := m.TaskDAG.GetTask(depLabel)
+				if !exists {
+					continue
+				}
+				cmd := workspace.FormatTaskCommand(depTask)
+				if cmd == "" {
+					continue
+				}
+				cwd := depTask.Cwd
+				if cwd == "" {
+					cwd = wsRoot
+				}
+				res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false)
+				if res.Started {
+					launchedAny = true
+				}
+			}
+			return ExecuteResult{Started: launchedAny, Stacked: launchedAny}
+		}
+
+		// Multi-level or sequential DAG: execute wave-by-wave with strict completion/readiness barriers!
+		prereqWaves := levels[:len(levels)-1]
 		go func() {
 			for _, wave := range prereqWaves {
-				if targetTask.DependsOrder == "parallel" && len(wave) > 1 {
-					var wg sync.WaitGroup
-					var failMu sync.Mutex
-					var firstFail string
+				runWaveSequential := targetTask.DependsOrder == "sequence"
+				if runWaveSequential {
 					for _, depLabel := range wave {
-						wg.Add(1)
-						go func(lbl string) {
-							defer wg.Done()
-							if code := m.runTaskBlocking(lbl, wsRoot, shellPath, cols, rows, emit); code != 0 {
-								failMu.Lock()
-								if firstFail == "" {
-									firstFail = fmt.Sprintf("prerequisite task %q exited with code %d", lbl, code)
-								}
-								failMu.Unlock()
-							}
-						}(depLabel)
-					}
-					wg.Wait()
-					if firstFail != "" {
-						emit("pty:output", OutputPayload{
-							TargetID: "main",
-							Data:     fmt.Sprintf("\r\n\x1b[31m[TaskDAG Aborted] %s\x1b[0m\r\n", firstFail),
-						})
-						return
-					}
-				} else {
-					for _, depLabel := range wave {
-						if code := m.runTaskBlocking(depLabel, wsRoot, shellPath, cols, rows, emit); code != 0 {
+						if err := m.runPrereqTaskWithBarrier(depLabel, wsRoot, hasRealDependents[depLabel], emit); err != nil {
 							emit("pty:output", OutputPayload{
 								TargetID: "main",
-								Data:     fmt.Sprintf("\r\n\x1b[31m[TaskDAG Aborted] prerequisite task %q exited with code %d\x1b[0m\r\n", depLabel, code),
+								Data:     fmt.Sprintf("\r\n\x1b[31m[TaskDAG Aborted] %s\x1b[0m\r\n", err.Error()),
 							})
 							return
 						}
 					}
+					continue
+				}
+
+				// Within a wave, tasks have no dependencies on each other -> run concurrently,
+				// waiting on all prerequisites in this wave before advancing to the next wave!
+				var wg sync.WaitGroup
+				var failMu sync.Mutex
+				var firstErr error
+				for _, depLabel := range wave {
+					wg.Add(1)
+					go func(lbl string) {
+						defer wg.Done()
+						if err := m.runPrereqTaskWithBarrier(lbl, wsRoot, hasRealDependents[lbl], emit); err != nil {
+							failMu.Lock()
+							if firstErr == nil {
+								firstErr = err
+							}
+							failMu.Unlock()
+						}
+					}(depLabel)
+				}
+				wg.Wait()
+				if firstErr != nil {
+					emit("pty:output", OutputPayload{
+						TargetID: "main",
+						Data:     fmt.Sprintf("\r\n\x1b[31m[TaskDAG Aborted] %s\x1b[0m\r\n", firstErr.Error()),
+					})
+					return
 				}
 			}
 
-			// All prerequisites succeeded -> launch target task
-			m.launchTargetTask(targetTask, wsRoot, forceStack)
+			// All prerequisite waves satisfied -> launch target task (if it defines its own command)
+			if strings.TrimSpace(workspace.FormatTaskCommand(targetTask)) != "" {
+				m.launchTargetTask(targetTask, wsRoot, forceStack || targetTask.DependsOrder == "parallel")
+			}
 		}()
 
-		return ExecuteResult{Started: true, Stacked: targetTask.IsBackground || forceStack}
+		return ExecuteResult{Started: true, Stacked: true}
 	}
 
 	return m.launchTargetTask(targetTask, wsRoot, forceStack)
+}
+
+// runPrereqTaskWithBarrier launches a prerequisite task as a Top Bar pill and waits until
+// it either finishes cleanly (finite task) or becomes ready (background daemon task) before
+// allowing downstream dependent tasks to start.
+func (m *Manager) runPrereqTaskWithBarrier(label, wsRoot string, hasDependents bool, emit EventEmitter) error {
+	depTask, exists := m.TaskDAG.GetTask(label)
+	if !exists {
+		return fmt.Errorf("prerequisite task %q not found", label)
+	}
+	cmd := workspace.FormatTaskCommand(depTask)
+	if cmd == "" {
+		return nil
+	}
+	cwd := depTask.Cwd
+	if cwd == "" {
+		cwd = wsRoot
+	}
+
+	res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false)
+	if !res.Started {
+		if res.Collision != nil {
+			// Prerequisite service (e.g., DB) is ALREADY running in another pill -> treat as ready!
+			return nil
+		}
+		if res.Error != "" {
+			return fmt.Errorf("prerequisite task %q failed to start: %s", label, res.Error)
+		}
+		return fmt.Errorf("prerequisite task %q failed to start", label)
+	}
+
+	// If no downstream task waits on this pill (e.g. a sibling leaf service), return immediately
+	if !hasDependents {
+		return nil
+	}
+
+	m.mu.RLock()
+	mp := m.procs[res.ProcessID]
+	m.mu.RUnlock()
+	if mp == nil {
+		return nil
+	}
+
+	// Background daemon prerequisite (e.g., postgres/redis/docker watch): wait for port/ready cue or warmup
+	if depTask.IsBackground {
+		select {
+		case code := <-mp.exitCh:
+			if code != 0 {
+				return fmt.Errorf("background prerequisite %q exited prematurely with code %d", label, code)
+			}
+			return nil
+		case <-mp.readyCh:
+			return nil
+		case <-time.After(2500 * time.Millisecond):
+			return nil
+		}
+	}
+
+	// Finite prerequisite (e.g., `docker compose up -d`, `migrate`, `build`): MUST exit 0 before next wave!
+	code := <-mp.exitCh
+	if code != 0 {
+		return fmt.Errorf("prerequisite task %q exited with code %d", label, code)
+	}
+	_ = emit
+	return nil
 }
 
 func (m *Manager) launchTargetTask(task dsa.TaskNode, wsRoot string, forceStack bool) ExecuteResult {

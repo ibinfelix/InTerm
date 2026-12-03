@@ -112,3 +112,34 @@ func TestProcessStackConcurrency(t *testing.T) {
 		t.Fatalf("expected empty stack after concurrent push/remove, got %d", ps.Len())
 	}
 }
+
+func TestProcessStackMoveRelativeAndHeadID(t *testing.T) {
+	ps := NewProcessStack()
+	_ = ps.Push(ProcessInfo{ID: "a", PID: 1})
+	_ = ps.Push(ProcessInfo{ID: "b", PID: 2})
+	_ = ps.Push(ProcessInfo{ID: "c", PID: 3})
+	_ = ps.Push(ProcessInfo{ID: "d", PID: 4})
+
+	if ps.HeadID() != "a" {
+		t.Fatalf("expected head 'a', got %q", ps.HeadID())
+	}
+
+	// Move 'd' before 'b' -> [a, d, b, c]
+	if err := ps.MoveRelative("d", "b", false); err != nil {
+		t.Fatalf("MoveRelative before failed: %v", err)
+	}
+	if got := ps.Stats().TraversalOrder; !reflect.DeepEqual(got, []string{"a", "d", "b", "c"}) {
+		t.Fatalf("order got %v want [a d b c]", got)
+	}
+
+	// Move 'a' after 'c' -> [d, b, c, a]
+	if err := ps.MoveRelative("a", "c", true); err != nil {
+		t.Fatalf("MoveRelative after failed: %v", err)
+	}
+	if got := ps.Stats().TraversalOrder; !reflect.DeepEqual(got, []string{"d", "b", "c", "a"}) {
+		t.Fatalf("order got %v want [d b c a]", got)
+	}
+	if ps.HeadID() != "d" {
+		t.Fatalf("expected new head 'd', got %q", ps.HeadID())
+	}
+}

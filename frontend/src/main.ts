@@ -5,6 +5,8 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import {
   api,
+  copyToClipboard,
+  readFromClipboard,
   type CollisionDetectedPayload,
   type ConfirmExitPayload,
   type GitStatus,
@@ -14,22 +16,36 @@ import {
   type WorkspaceBookmark,
   type WorkspaceState,
 } from "./api";
-import { CommandDock } from "./commandDock";
-import { TerminalPool } from "./terminalPool";
+import { CommandDock, type TagTarget } from "./commandDock";
+import { TerminalPool, getXtermTheme } from "./terminalPool";
 import { TopBar } from "./topBar";
 import { GlassDrawer } from "./drawer";
 import { StatsModal } from "./statsModal";
 import { WorkspaceBar } from "./workspaceBar";
 import { OptionsMenu } from "./optionsMenu";
 
-function isGlobalShortcut(e: KeyboardEvent): boolean {
-  if (e.key === "Escape") return true;
-  if (e.ctrlKey && e.key === "Tab") return true;
-  if (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === "i" || e.key.toLowerCase() === "w")) {
-    return true;
+/**
+ * Universal Ctrl-based shortcuts (DEV-001) + legacy Alt aliases + TUI-safe Escape (S5):
+ * - Plain `Esc` inside a focused terminal goes straight to the running CLI/AI agent (e.g. Claude, vim, man).
+ * - `Shift+Esc` dismisses the Slide-Down Drawer from anywhere (including inside TUIs).
+ */
+function isGlobalShortcut(e: KeyboardEvent, fromTerminal = false): boolean {
+  if (e.key === "Escape") {
+    // Let plain Esc reach interactive TUIs/agents (claude, vim, man); Shift+Esc hides the drawer.
+    return fromTerminal ? e.shiftKey : true;
   }
-  if (e.altKey) {
-    const k = e.key.toLowerCase();
+  if (e.ctrlKey && e.key === "Tab") return true;
+
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && !e.altKey) {
+    if (!e.shiftKey && ((k >= "1" && k <= "9") || k === "w" || k === ",")) {
+      return true;
+    }
+    if (e.shiftKey && (k === "i" || k === "w" || k === "d" || k === "r" || k === "x")) {
+      return true;
+    }
+  }
+  if (e.altKey && !e.ctrlKey) {
     if ((k >= "1" && k <= "9") || k === "d" || k === "r" || k === "k") {
       return true;
     }
@@ -37,20 +53,28 @@ function isGlobalShortcut(e: KeyboardEvent): boolean {
   return false;
 }
 
-function applyBackdropClass(mode: Settings["windowBackdrop"]): void {
-  if (mode === "solid") {
-    document.body.dataset.backdrop = "solid";
-  } else {
-    delete document.body.dataset.backdrop;
+function applyAppearance(
+  settings: Pick<Settings, "windowBackdrop" | "theme">,
+  mainTerm?: Terminal,
+  pool?: TerminalPool,
+): void {
+  const theme = settings.theme === "dark" ? "dark" : "light";
+  document.body.dataset.backdrop = settings.windowBackdrop || "acrylic";
+  document.body.dataset.theme = theme;
+  if (mainTerm) {
+    mainTerm.options.theme = getXtermTheme(theme);
+  }
+  if (pool) {
+    pool.setTheme(theme);
   }
 }
 
 async function bootstrap(): Promise<void> {
-  const hostEl = document.getElementById("main-terminal-host") as HTMLDivElement;
+  const hostEl = document.getElementById("main-terminal-mount") as HTMLDivElement;
   const exitModal = document.getElementById("exit-modal") as HTMLDivElement;
   const collisionToast = document.getElementById("collision-toast") as HTMLDivElement;
 
-  // Transparent xterm.js main viewport (SRS Section 2)
+  // Transparent xterm.js main viewport (SRS Section 2) with copy/paste support (FS1)
   const mainTerm = new Terminal({
     allowTransparency: true,
     cursorBlink: true,
@@ -58,30 +82,55 @@ async function bootstrap(): Promise<void> {
     fontSize: 13.5,
     lineHeight: 1.25,
     scrollback: 5000,
-    theme: {
-      background: "#00000000",
-      foreground: "#eceff4",
-      cursor: "#6ee7ff",
-      selectionBackground: "rgba(110, 231, 255, 0.25)",
-      black: "#1e222a",
-      red: "#f87171",
-      green: "#34d399",
-      yellow: "#fbbf24",
-      blue: "#60a5fa",
-      magenta: "#c084fc",
-      cyan: "#6ee7ff",
-      white: "#e2e8f0",
-    },
+    theme: getXtermTheme("light"),
   });
 
-  mainTerm.attachCustomKeyEventHandler((ev) => !isGlobalShortcut(ev));
+  mainTerm.attachCustomKeyEventHandler((ev: KeyboardEvent) => {
+    if (ev.type === "keydown") {
+      const k = ev.key.toLowerCase();
+      // Copy selected text with Ctrl+C (when text is selected) or Ctrl+Shift+C
+      if (ev.ctrlKey && !ev.altKey && k === "c" && (ev.shiftKey || mainTerm.hasSelection())) {
+        const sel = mainTerm.getSelection();
+        if (sel) {
+          ev.preventDefault();
+          void copyToClipboard(sel);
+          mainTerm.clearSelection();
+          return false;
+        }
+      }
+      // Paste into active foreground session with Ctrl+Shift+V
+      if (ev.ctrlKey && ev.shiftKey && !ev.altKey && k === "v") {
+        ev.preventDefault();
+        void readFromClipboard().then((text) => {
+          if (text) void api.sendInput("main", text);
+        });
+        return false;
+      }
+    }
+    return !isGlobalShortcut(ev, true);
+  });
+
+  // Right-click copies selected output text in main viewport
+  hostEl.addEventListener("contextmenu", (ev) => {
+    if (mainTerm.hasSelection()) {
+      ev.preventDefault();
+      void copyToClipboard(mainTerm.getSelection());
+      mainTerm.clearSelection();
+    }
+  });
 
   const fitAddon = new FitAddon();
   mainTerm.loadAddon(fitAddon);
   mainTerm.open(hostEl);
 
   const syncResize = () => {
+    const buf = mainTerm.buffer.active;
+    const wasAtBottom = buf.viewportY >= buf.baseY;
+    const prevY = buf.viewportY;
     fitAddon.fit();
+    if (!wasAtBottom) {
+      mainTerm.scrollToLine(prevY);
+    }
     void api.resize("main", mainTerm.cols, mainTerm.rows);
   };
   requestAnimationFrame(syncResize);
@@ -95,13 +144,18 @@ async function bootstrap(): Promise<void> {
   const pool = new TerminalPool({
     onInput: (processId, data) => void api.sendInput(processId, data),
     onResize: (processId, cols, rows) => void api.resize(processId, cols, rows),
-    isGlobalShortcut,
+    isGlobalShortcut: (ev) => isGlobalShortcut(ev, true),
   });
 
   let drawer: GlassDrawer;
   let topBar: TopBar;
 
-  const focusProcess = (processId: string) => {
+  // Clicking an already-open pill toggles the drawer closed (FS1)
+  const focusProcess = (processId: string, allowToggle = true) => {
+    if (allowToggle && drawer.isOpen() && drawer.getActiveId() === processId) {
+      drawer.close();
+      return;
+    }
     const payload = topBar.get(processId);
     if (!payload) return;
     topBar.setActive(processId);
@@ -112,7 +166,7 @@ async function bootstrap(): Promise<void> {
     const wasOpen = drawer.getActiveId() === processId;
     const res = await api.restartProcess(processId);
     if (wasOpen && res?.processId) {
-      window.setTimeout(() => focusProcess(res.processId!), 80);
+      window.setTimeout(() => focusProcess(res.processId!, false), 80);
     }
   };
 
@@ -123,21 +177,55 @@ async function bootstrap(): Promise<void> {
     await api.killOrDismissProcess(processId);
   };
 
-  // Blended Pinned Command Dock with CommandTrie ghost-text & fuzzy popover (FR-2, FR-8)
+  // Blended Pinned Command Dock with `@` output tagging, path autofill, and CommandTrie (FR-2, FR-8, FS1, S5)
   const dock = new CommandDock({
+    onFocus: () => {
+      // S5: Focusing the main prompt dock while a pill is maximized hides the pill curtain
+      if (drawer.isOpen() && drawer.isMaximized()) {
+        drawer.close();
+      }
+    },
     onSubmit: (command, forceStack) => {
+      // S5: Running a foreground command in the main dock hides any open pill drawer
+      if (!forceStack && drawer.isOpen()) {
+        drawer.close();
+      }
       void api.executeCommand(command, forceStack);
     },
     onQueryAutocomplete: (query) => api.searchCommands(query, 5),
+    onQueryPath: (input) => api.completePath(input, 6),
+    onGetTagTargets: (): TagTarget[] => {
+      const targets: TagTarget[] = [
+        {
+          id: "main",
+          tag: "@main",
+          label: "Main Terminal",
+          subtitle: "last foreground output",
+        },
+      ];
+      topBar.listAll().forEach((item, idx) => {
+        const p = item.process;
+        const portPart = p.port ? `:${p.port} · ` : "";
+        targets.push({
+          id: p.id,
+          tag: `@${idx + 1}`,
+          label: p.label || p.command,
+          subtitle: `${portPart}${p.status}`,
+        });
+      });
+      return targets;
+    },
+    onGetLastOutput: (targetId) => api.getLastOutput(targetId, 15),
     onInterrupt: () => {
       void api.sendInput("main", "\x03");
     },
   });
 
   topBar = new TopBar({
-    onFocus: focusProcess,
+    onFocus: (id) => focusProcess(id, true),
     onRestart: (id) => void restartProcess(id),
     onKillOrDismiss: (id) => void killOrDismissProcess(id),
+    onReorder: (sourceId, targetId, after) => void api.reorderProcess(sourceId, targetId, after),
   });
 
   drawer = new GlassDrawer(pool, {
@@ -155,13 +243,14 @@ async function bootstrap(): Promise<void> {
     () => dock.focus(),
   );
 
-  // Essential Options & Saved Workspaces Menu (FR-16, FR-17: Ctrl+Shift+W)
+  // Essential Options & Settings Menu (FR-17: Ctrl+, or Ctrl+Shift+W)
   const optionsMenu = new OptionsMenu(
     {
       exitPillMode: "persistent",
       autoStackTimeoutMs: 1500,
       instantStackKeywords: ["claude", "npm run dev", "pnpm dev", "dotnet watch", "vite", "uvicorn"],
       windowBackdrop: "acrylic",
+      theme: "light",
     },
     {
       onSwitchWorkspace: (path) => api.switchWorkspace(path),
@@ -171,16 +260,21 @@ async function bootstrap(): Promise<void> {
       onRenameWorkspace: (path, newName) => api.renameWorkspace(path, newName),
       onRemoveWorkspace: (path) => api.removeWorkspace(path),
       onUpdateSettings: (next) => api.updateSettings(next),
+      onOpenDSAInspector: () => statsModal.open(),
       onClose: () => dock.focus(),
     },
   );
 
-  // Workspace Status & Quick-Action Strip (FR-14, FR-15)
+  // Workspace Status, Quick-Actions, Tasks Popover & Floating Workspaces Bubbles (FR-13..FR-16, FS1)
   const workspaceBar = new WorkspaceBar({
     onOpenVSCode: () => void api.openInVSCode(),
     onOpenExplorer: () => void api.openInExplorer(),
-    onRunDefaultTask: (label) => void api.runVSCodeTask(label, false),
+    onRunTask: (label, forceStack) => void api.runVSCodeTask(label, forceStack),
     onToggleOptions: () => optionsMenu.toggle(),
+    onSwitchWorkspace: (path) => api.switchWorkspace(path),
+    onOpenNewWindow: (path) => api.openWorkspaceInNewWindow(path),
+    onBookmarkCurrent: () => api.bookmarkCurrentWorkspace(""),
+    onPickAndBookmark: () => api.pickAndBookmarkWorkspace(),
   });
 
   // Collision Guard Frosted Decision Toast (FR-7)
@@ -205,7 +299,7 @@ async function bootstrap(): Promise<void> {
 
     document.getElementById("col-focus")?.addEventListener("click", () => {
       hideCollisionToast();
-      focusProcess(payload.match.existingProcessId);
+      focusProcess(payload.match.existingProcessId, false);
     });
     document.getElementById("col-restart")?.addEventListener("click", () => {
       hideCollisionToast();
@@ -224,7 +318,7 @@ async function bootstrap(): Promise<void> {
       .map((p) => `<li><code>${escapeHTML(p.label || p.command)}</code></li>`)
       .join("");
     exitModal.innerHTML = `
-      <div class="modal-card compact glass-surface" role="alertdialog">
+      <div class="modal-card modal-entering compact glass-surface" role="alertdialog">
         <div class="modal-header">
           <span class="modal-title">Active Background Processes (${payload.runningCount})</span>
         </div>
@@ -243,6 +337,9 @@ async function bootstrap(): Promise<void> {
     `;
     exitModal.classList.remove("hidden");
 
+    const card = exitModal.querySelector(".modal-card");
+    card?.addEventListener("animationend", () => card.classList.remove("modal-entering"), { once: true });
+
     document.getElementById("exit-cancel")?.addEventListener("click", () => {
       exitModal.classList.add("hidden");
       dock.focus();
@@ -252,10 +349,12 @@ async function bootstrap(): Promise<void> {
     });
   };
 
-  // Global keyboard-first shortcuts (SRS Section 6 — all 10 shortcuts)
+  // Global keyboard-first shortcuts (Universal Ctrl-based + legacy Alt aliases)
   window.addEventListener(
     "keydown",
     (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+
       if (e.key === "Escape") {
         if (!exitModal.classList.contains("hidden")) {
           e.preventDefault();
@@ -273,6 +372,12 @@ async function bootstrap(): Promise<void> {
           statsModal.close();
           return;
         }
+        if (workspaceBar.isAnyPopoverOpen()) {
+          e.preventDefault();
+          workspaceBar.closeAllPopovers();
+          dock.focus();
+          return;
+        }
         if (!collisionToast.classList.contains("hidden")) {
           e.preventDefault();
           hideCollisionToast();
@@ -280,77 +385,90 @@ async function bootstrap(): Promise<void> {
           return;
         }
         if (drawer.isOpen()) {
+          // S5: If focus is inside the pill's interactive xterm.js terminal, let plain `Esc` pass
+          // straight through to the CLI / AI agent (e.g. Claude, vim). Use `Shift+Esc` to hide drawer.
+          const activeEl = document.activeElement as HTMLElement | null;
+          const focusedInsideDrawerTerm = Boolean(activeEl?.closest("#drawer-terminal-host"));
+          if (focusedInsideDrawerTerm && !e.shiftKey) {
+            return;
+          }
           e.preventDefault();
           drawer.close();
           return;
         }
       }
 
-      // Ctrl+Shift+W: Toggle Options / Saved Workspaces Menu (FR-17)
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") {
+      // Ctrl+, or Ctrl+Shift+W: Toggle Settings & Options Menu (FR-17)
+      if ((e.ctrlKey && !e.shiftKey && !e.altKey && key === ",") || (e.ctrlKey && e.shiftKey && key === "w")) {
         e.preventDefault();
+        workspaceBar.closeAllPopovers();
         if (statsModal.isOpen()) statsModal.close();
         optionsMenu.toggle();
         return;
       }
 
       // Ctrl+Shift+I: Toggle Live DSA Inspector (FR-11)
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i") {
+      if (e.ctrlKey && e.shiftKey && key === "i") {
         e.preventDefault();
+        workspaceBar.closeAllPopovers();
         if (optionsMenu.isOpen()) optionsMenu.close();
         statsModal.toggle();
         return;
       }
 
+      // Ctrl+Tab: Cycle through stacked processes
       if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
         const nextId = topBar.getNextId(drawer.getActiveId());
-        if (nextId) focusProcess(nextId);
+        if (nextId) focusProcess(nextId, false);
         return;
       }
 
-      if (e.altKey) {
-        const key = e.key.toLowerCase();
-        // Alt+D: Slide down highest-priority process from AttentionQueue (FR-6)
-        if (key === "d") {
+      // Ctrl+1..9 (or Alt+1..9): Toggle/focus stacked process by Top Bar position
+      if (((e.ctrlKey && !e.shiftKey && !e.altKey) || (e.altKey && !e.ctrlKey)) && key >= "1" && key <= "9") {
+        e.preventDefault();
+        const item = topBar.getByPosition(Number(key));
+        if (item) focusProcess(item.process.id, true);
+        return;
+      }
+
+      // Ctrl+Shift+D (or Alt+D): Focus highest-priority process from AttentionQueue (FR-6)
+      if ((e.ctrlKey && e.shiftKey && key === "d") || (e.altKey && !e.ctrlKey && key === "d")) {
+        e.preventDefault();
+        void api.getHighestPriorityProcessID().then((topId) => {
+          if (topId) focusProcess(topId, false);
+        });
+        return;
+      }
+
+      // Ctrl+Shift+R (or Alt+R): Restart focused stacked process (FR-5)
+      if ((e.ctrlKey && e.shiftKey && key === "r") || (e.altKey && !e.ctrlKey && key === "r")) {
+        const activeId = drawer.getActiveId();
+        if (activeId) {
           e.preventDefault();
-          void api.getHighestPriorityProcessID().then((topId) => {
-            if (topId) focusProcess(topId);
-          });
-          return;
+          void restartProcess(activeId);
         }
-        if (key >= "1" && key <= "9") {
+        return;
+      }
+
+      // Ctrl+W / Ctrl+Shift+X (or Alt+K): Kill/Dismiss focused stacked process (FR-5, FR-9)
+      if (
+        (e.ctrlKey && !e.shiftKey && !e.altKey && key === "w") ||
+        (e.ctrlKey && e.shiftKey && key === "x") ||
+        (e.altKey && !e.ctrlKey && key === "k")
+      ) {
+        const activeId = drawer.getActiveId();
+        if (activeId) {
           e.preventDefault();
-          const item = topBar.getByPosition(Number(key));
-          if (item) focusProcess(item.process.id);
-          return;
+          void killOrDismissProcess(activeId);
         }
-        if (key === "r") {
-          const activeId = drawer.getActiveId();
-          if (activeId) {
-            e.preventDefault();
-            void restartProcess(activeId);
-          }
-          return;
-        }
-        if (key === "k") {
-          const activeId = drawer.getActiveId();
-          if (activeId) {
-            e.preventDefault();
-            void killOrDismissProcess(activeId);
-          }
-          return;
-        }
+        return;
       }
     },
     true,
   );
 
-  // Top bar & frameless window controls
-  document.getElementById("btn-stats")?.addEventListener("click", () => {
-    if (optionsMenu.isOpen()) optionsMenu.close();
-    statsModal.toggle();
-  });
+  // Top bar & frameless window controls (Menu button now lives in top bar; DSA Inspector is inside Menu)
   document.getElementById("btn-min")?.addEventListener("click", () => void api.minimize());
   document.getElementById("btn-max")?.addEventListener("click", () => void api.toggleMaximize());
   document.getElementById("btn-close")?.addEventListener("click", () => void api.closeWindow());
@@ -368,6 +486,21 @@ async function bootstrap(): Promise<void> {
   api.on<{ targetId: string }>("pty:clear", (payload) => {
     if (payload?.targetId === "main") {
       mainTerm.clear();
+    }
+  });
+
+  // S5: Seamless interactive focus handoff for read-only/pager commands (`man`, `less`, `more`, `git log`)
+  api.on<{ command: string; interactive: boolean }>("pty:fg_started", (payload) => {
+    if (payload?.interactive) {
+      dock.setInteractiveStatus(true);
+      requestAnimationFrame(() => mainTerm.focus());
+    }
+  });
+
+  api.on<{ command: string; exitCode: number }>("pty:command_done", () => {
+    dock.setInteractiveStatus(false);
+    if (!drawer.isOpen() && !optionsMenu.isOpen() && !statsModal.isOpen()) {
+      dock.focus();
     }
   });
 
@@ -390,13 +523,14 @@ async function bootstrap(): Promise<void> {
 
   api.on<WorkspaceBookmark[]>("workspace:bookmarks", (bms) => {
     if (Array.isArray(bms)) {
+      workspaceBar.setBookmarks(bms);
       optionsMenu.setBookmarks(bms);
     }
   });
 
   api.on<Settings>("settings:updated", (settings) => {
     if (!settings) return;
-    applyBackdropClass(settings.windowBackdrop);
+    applyAppearance(settings, mainTerm, pool);
     optionsMenu.setSettings(settings);
   });
 
@@ -410,6 +544,12 @@ async function bootstrap(): Promise<void> {
     if (!payload?.process) return;
     topBar.upsert(payload);
     drawer.sync(payload);
+  });
+
+  api.on<{ order: string[]; promotedId?: string }>("process:reordered", (payload) => {
+    if (payload?.order) {
+      topBar.applyOrder(payload.order, payload.promotedId);
+    }
   });
 
   api.on<{ id: string }>("process:removed", (payload) => {
@@ -426,6 +566,7 @@ async function bootstrap(): Promise<void> {
   });
 
   api.on<{ toggle: boolean }>("ui:toggle_stats", () => {
+    workspaceBar.closeAllPopovers();
     if (optionsMenu.isOpen()) optionsMenu.close();
     statsModal.toggle();
   });
@@ -439,7 +580,7 @@ async function bootstrap(): Promise<void> {
     const state = await api.getInitState();
     dock.setHistory(state.history ?? []);
     if (state.settings) {
-      applyBackdropClass(state.settings.windowBackdrop);
+      applyAppearance(state.settings, mainTerm, pool);
       optionsMenu.setState(state.settings, state.workspace?.bookmarks ?? [], state.cwd);
     }
     if (state.workspace) {

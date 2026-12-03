@@ -213,6 +213,60 @@ func (ps *ProcessStack) Promote(id string) error {
 	return nil
 }
 
+// MoveRelative repositions sourceID immediately before or after targetID in O(1) time
+// using Doubly Linked List pointer relinking (supports drag-and-drop pill reordering).
+func (ps *ProcessStack) MoveRelative(sourceID, targetID string, after bool) error {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+
+	ps.totalLookups += 2
+	if sourceID == targetID {
+		return nil
+	}
+	src, ok := ps.byID[sourceID]
+	if !ok {
+		return ErrProcessNotFound
+	}
+	dst, ok := ps.byID[targetID]
+	if !ok {
+		return ErrProcessNotFound
+	}
+
+	ps.unlink(src)
+	if after {
+		src.prev = dst
+		src.next = dst.next
+		if dst.next != nil {
+			dst.next.prev = src
+		} else {
+			ps.tail = src
+		}
+		dst.next = src
+	} else {
+		src.next = dst
+		src.prev = dst.prev
+		if dst.prev != nil {
+			dst.prev.next = src
+		} else {
+			ps.head = src
+		}
+		dst.prev = src
+	}
+
+	ps.totalPromotions++
+	return nil
+}
+
+// HeadID returns the ID of the node currently at the front of the stack in O(1) time.
+func (ps *ProcessStack) HeadID() string {
+	ps.mu.RLock()
+	defer ps.mu.RUnlock()
+	if ps.head == nil {
+		return ""
+	}
+	return ps.head.info.ID
+}
+
 // Remove deletes a process node by ID in O(1) time.
 func (ps *ProcessStack) Remove(id string) (ProcessInfo, bool) {
 	ps.mu.Lock()

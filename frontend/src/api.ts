@@ -1,4 +1,4 @@
-import { Call, Events, Window } from "@wailsio/runtime";
+import { Call, Clipboard, Events, Window } from "@wailsio/runtime";
 
 const SVC = "interm/internal/manager.Manager";
 
@@ -35,6 +35,7 @@ export interface Settings {
   autoStackTimeoutMs: number;
   instantStackKeywords: string[];
   windowBackdrop: "acrylic" | "mica" | "solid";
+  theme: "light" | "dark";
 }
 
 export interface WorkspaceInfo {
@@ -122,6 +123,19 @@ export interface SearchResult {
   ghostText: string;
   suggestions: CommandSuggestion[];
   steps: number;
+}
+
+export interface PathSuggestion {
+  fullCommand: string;
+  displayName: string;
+  isDir: boolean;
+  isPrefix: boolean;
+}
+
+export interface PathCompletionResult {
+  active: boolean;
+  ghostText: string;
+  suggestions: PathSuggestion[];
 }
 
 export interface AllDSAStats {
@@ -221,6 +235,35 @@ export function unwrapEvent<T>(ev: { data?: unknown }): T {
   return raw as T;
 }
 
+export async function copyToClipboard(text: string): Promise<void> {
+  if (!text) return;
+  try {
+    await Clipboard.SetText(text);
+    return;
+  } catch {
+    // Fall back to Web Clipboard API
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Ignore clipboard permission errors
+  }
+}
+
+export async function readFromClipboard(): Promise<string> {
+  try {
+    const t = await Clipboard.Text();
+    if (typeof t === "string") return t;
+  } catch {
+    // Fall back to Web Clipboard API
+  }
+  try {
+    return await navigator.clipboard.readText();
+  } catch {
+    return "";
+  }
+}
+
 export const api = {
   getInitState: (): Promise<InitState> => Call.ByName(`${SVC}.GetInitState`),
   executeCommand: (command: string, forceStack = false): Promise<ExecuteResult> =>
@@ -229,6 +272,10 @@ export const api = {
     Call.ByName(`${SVC}.ExecuteCommandBypassCollision`, command, forceStack),
   searchCommands: (query: string, limit = 5): Promise<SearchResult> =>
     Call.ByName(`${SVC}.SearchCommands`, query, limit),
+  completePath: (input: string, limit = 6): Promise<PathCompletionResult> =>
+    Call.ByName(`${SVC}.CompletePath`, input, limit),
+  getLastOutput: (targetId: string, maxLines = 15): Promise<string> =>
+    Call.ByName(`${SVC}.GetLastOutput`, targetId, maxLines),
   getHighestPriorityProcessID: (): Promise<string> =>
     Call.ByName(`${SVC}.GetHighestPriorityProcessID`),
   getDSAStats: (): Promise<AllDSAStats> => Call.ByName(`${SVC}.GetDSAStats`),
@@ -244,6 +291,8 @@ export const api = {
     Call.ByName(`${SVC}.KillOrDismissProcess`, processId),
   dismissProcess: (processId: string): Promise<boolean> =>
     Call.ByName(`${SVC}.DismissProcess`, processId),
+  reorderProcess: (sourceId: string, targetId: string, after: boolean): Promise<string[]> =>
+    Call.ByName(`${SVC}.ReorderProcess`, sourceId, targetId, after),
   killAllAndExit: (): Promise<void> => Call.ByName(`${SVC}.KillAllAndExit`),
   getSettings: (): Promise<Settings> => Call.ByName(`${SVC}.GetSettings`),
   updateSettings: (next: Settings): Promise<Settings> =>

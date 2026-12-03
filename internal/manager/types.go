@@ -25,15 +25,24 @@ const (
 	BackdropSolidDark BackdropMode = "solid"
 )
 
-// Settings holds persisted user preferences (FR-4, FR-3, FR-17).
+// ThemeMode configures Light (bright glass) vs Dark appearance (S4).
+type ThemeMode string
+
+const (
+	ThemeLight ThemeMode = "light"
+	ThemeDark  ThemeMode = "dark"
+)
+
+// Settings holds persisted user preferences (FR-4, FR-3, FR-17, S4).
 type Settings struct {
 	ExitPillMode         ExitPillMode `json:"exitPillMode"`
 	AutoStackTimeoutMs   int          `json:"autoStackTimeoutMs"`
 	InstantStackKeywords []string     `json:"instantStackKeywords"`
 	WindowBackdrop       BackdropMode `json:"windowBackdrop"`
+	Theme                ThemeMode    `json:"theme"`
 }
 
-// DefaultSettings returns the SRS-specified defaults.
+// DefaultSettings returns the SRS-specified defaults (with Light bright-glass default per S4).
 func DefaultSettings() Settings {
 	return Settings{
 		ExitPillMode:       ExitPillPersistent,
@@ -47,6 +56,7 @@ func DefaultSettings() Settings {
 			"uvicorn",
 		},
 		WindowBackdrop: BackdropAcrylic,
+		Theme:          ThemeLight,
 	}
 }
 

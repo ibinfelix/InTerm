@@ -74,11 +74,17 @@ func BuildCommandLine(shellPath, command string) string {
 	return fmt.Sprintf(`"%s" -NoLogo -NoProfile -NonInteractive -EncodedCommand %s`, shellPath, encoded)
 }
 
+// StartSentinel is an invisible OSC sequence emitted by PowerShell immediately after
+// shell startup completes and right before executing the user's command. This ensures
+// PowerShell boot latency is never counted toward the FR-3 1500ms auto-stack timer.
+const StartSentinel = "\x1b]777;INTERM_START\x07"
+
 // BuildInteractiveCommandLine launches a command inside an interactive ConPTY PowerShell
 // (allowing interactive prompts, TUIs, and AI agents that read directly from stdin).
 func BuildInteractiveCommandLine(shellPath, command string) string {
 	wrapped := fmt.Sprintf(
 		"$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "+
+			"[Console]::Write([char]27 + ']777;INTERM_START' + [char]7); "+
 			"$LASTEXITCODE = 0; "+
 			"%s; "+
 			"$__ok = $?; "+

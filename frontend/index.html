@@ -7,7 +7,7 @@
   </head>
   <body>
     <div id="app" class="app-shell">
-      <!-- 1. Frameless Top Chrome + Process Stack Bar (Section 3.2) -->
+      <!-- 1. Frameless Top Chrome + Larger Process Stack Bar (Section 3.2) -->
       <header id="top-bar" class="top-bar glass-surface" style="--wails-draggable: drag; app-region: drag;">
         <div class="top-bar-brand" style="--wails-draggable: drag; app-region: drag;">
           <span class="brand-mark">❯</span>
@@ -15,7 +15,13 @@
         </div>
         <div id="process-pills" class="process-pills" style="--wails-draggable: no-drag; app-region: no-drag;"></div>
         <div class="window-controls" style="--wails-draggable: no-drag; app-region: no-drag;">
-          <button id="btn-stats" class="win-icon-btn" title="Live DSA Inspector (Ctrl+Shift+I)">DSA</button>
+          <button id="btn-options" class="win-icon-btn" title="Settings, Options &amp; DSA Inspector (Ctrl+, or Ctrl+Shift+W)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <span>Menu</span>
+          </button>
           <button id="btn-min" class="win-btn" title="Minimize" aria-label="Minimize">─</button>
           <button id="btn-max" class="win-btn" title="Maximize" aria-label="Maximize">□</button>
           <button id="btn-close" class="win-btn win-btn-close" title="Close" aria-label="Close">✕</button>
@@ -24,7 +30,9 @@
 
       <!-- 2. Main Output Viewport + Slide-Down Glass Drawer Host -->
       <main id="viewport-stage" class="viewport-stage">
-        <div id="main-terminal-host" class="terminal-host"></div>
+        <div id="main-terminal-host" class="terminal-host">
+          <div id="main-terminal-mount" class="terminal-mount"></div>
+        </div>
 
         <!-- 5. Slide-Down Glass Overlay Drawer (upper 70% of viewport) -->
         <section id="glass-drawer" class="glass-drawer glass-surface hidden" aria-hidden="true">
@@ -37,12 +45,18 @@
               <span id="drawer-elapsed" class="drawer-elapsed"></span>
             </div>
             <div class="drawer-actions">
-              <button id="drawer-restart" class="glass-btn" title="Restart Process (Alt+R)">↻ Restart</button>
-              <button id="drawer-kill" class="glass-btn glass-btn-danger" title="Kill / Dismiss (Alt+K)">✕ Kill</button>
-              <button id="drawer-close" class="glass-btn" title="Dismiss Drawer (Esc)">Esc</button>
+              <button id="drawer-maximize" class="glass-btn" title="Maximize into Main Terminal">⤢ Maximize</button>
+              <button id="drawer-restart" class="glass-btn" title="Restart Process (Ctrl+Shift+R)">↻ Restart</button>
+              <button id="drawer-kill" class="glass-btn glass-btn-danger" title="Kill / Dismiss (Ctrl+W)">✕ Close</button>
+              <button id="drawer-close" class="glass-btn" title="Hide Drawer (Shift+Esc)">Hide</button>
             </div>
           </div>
-          <div id="drawer-terminal-host" class="drawer-terminal-host"></div>
+          <div id="drawer-terminal-host" class="drawer-terminal-host">
+            <div id="drawer-terminal-mount" class="terminal-mount"></div>
+          </div>
+          <div id="drawer-resize-handle" class="drawer-resize-handle" title="Drag bottom edge to resize drawer">
+            <span class="drawer-resize-grip"></span>
+          </div>
         </section>
 
         <!-- Collision Guard Frosted Toast -->
@@ -51,17 +65,27 @@
 
       <!-- 3. Workspace Status & Quick-Action Strip -->
       <div id="workspace-strip" class="workspace-strip">
+        <div id="tasks-popover" class="tasks-popover glass-surface hidden" role="menu"></div>
+        <div id="workspaces-bubbles" class="workspaces-bubbles hidden" role="menu" aria-label="Saved Workspaces"></div>
         <div id="workspace-left" class="workspace-left">
           <span id="cwd-badge" class="cwd-badge"></span>
           <span id="git-badge" class="git-badge hidden"></span>
         </div>
         <div id="workspace-right" class="workspace-right">
           <div id="quick-actions" class="quick-actions"></div>
-          <button id="btn-options" class="strip-btn" title="Options & Workspaces (Ctrl+Shift+W)">⚙ Workspaces</button>
+          <button id="btn-workspaces" class="strip-btn strip-btn-workspaces" title="Toggle Saved Workspaces Bubbles">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+              <polyline points="2 17 12 22 22 17"/>
+              <polyline points="2 12 12 17 22 12"/>
+            </svg>
+            <span>Workspaces</span>
+            <span id="ws-count-badge" class="ws-count-badge hidden">0</span>
+          </button>
         </div>
       </div>
 
-      <!-- 4. Blended Pinned Command Dock (flush bottom, hairline divider) -->
+      <!-- 4. Blended Pinned Command Dock (Larger & Distinct from Log Viewport) -->
       <footer id="command-dock" class="command-dock">
         <div id="fuzzy-popover" class="fuzzy-popover glass-surface hidden" role="listbox"></div>
         <div class="dock-input-row">
@@ -76,14 +100,14 @@
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="Run command (Enter: foreground · Ctrl+Enter: stack · task <label>)"
+              placeholder="Run command… (Enter: foreground · Ctrl+Enter: stack · @ to tag output · Tab: path/history)"
             />
           </div>
-          <span id="dock-hint" class="dock-hint">Enter</span>
+          <span id="dock-hint" class="dock-hint">Enter · Ctrl+Enter Stack</span>
         </div>
       </footer>
 
-      <!-- Frosted-Glass Modals: Options/Workspaces (FR-17), DSA Inspector (FR-11), Safe Exit (FR-10) -->
+      <!-- Frosted-Glass Modals: Options (FR-17), DSA Inspector (FR-11), Safe Exit (FR-10) -->
       <div id="options-modal" class="modal-backdrop hidden"></div>
       <div id="stats-modal" class="modal-backdrop hidden"></div>
       <div id="exit-modal" class="modal-backdrop hidden"></div>

@@ -1,5 +1,8 @@
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { copyToClipboard, readFromClipboard } from "./api";
+
+export type UITheme = "light" | "dark";
 
 export interface PoolTerminalOptions {
   onInput: (processId: string, data: string) => void;
@@ -15,11 +18,11 @@ interface PoolEntry {
   pendingChunks: string[];
 }
 
-const SHARED_THEME = {
+export const DARK_XTERM_THEME: ITheme = {
   background: "#00000000",
   foreground: "#eceff4",
   cursor: "#6ee7ff",
-  selectionBackground: "rgba(110, 231, 255, 0.25)",
+  selectionBackground: "rgba(110, 231, 255, 0.28)",
   black: "#1e222a",
   red: "#f87171",
   green: "#34d399",
@@ -28,22 +31,66 @@ const SHARED_THEME = {
   magenta: "#c084fc",
   cyan: "#6ee7ff",
   white: "#e2e8f0",
+  brightBlack: "#64748b",
+  brightRed: "#fca5a5",
+  brightGreen: "#6ee7b7",
+  brightYellow: "#fde68a",
+  brightBlue: "#93c5fd",
+  brightMagenta: "#d8b4fe",
+  brightCyan: "#a5f3fc",
+  brightWhite: "#ffffff",
 };
 
+export const LIGHT_XTERM_THEME: ITheme = {
+  background: "#00000000",
+  foreground: "#0b1220",
+  cursor: "#0369a1",
+  cursorAccent: "#f1f5f9",
+  selectionBackground: "rgba(2, 132, 199, 0.28)",
+  black: "#0b1220",
+  red: "#b91c1c",
+  green: "#047857",
+  yellow: "#9a3412",
+  blue: "#1d4ed8",
+  magenta: "#6d28d9",
+  cyan: "#0369a1",
+  white: "#1e293b",
+  brightBlack: "#334155",
+  brightRed: "#991b1b",
+  brightGreen: "#065f46",
+  brightYellow: "#7c2d12",
+  brightBlue: "#1e40af",
+  brightMagenta: "#5b21b6",
+  brightCyan: "#075985",
+  brightWhite: "#0f172a",
+};
+
+export function getXtermTheme(theme: UITheme): ITheme {
+  return theme === "light" ? LIGHT_XTERM_THEME : DARK_XTERM_THEME;
+}
+
 /**
- * Persistent xterm.js instance pool with DOM re-parenting (FR-3).
- * Stacked processes never lose scrollback or ANSI state when the Slide-Down
- * Glass Drawer opens, switches processes, or closes.
+ * Persistent xterm.js instance pool with DOM re-parenting (FR-3), copy/paste (FS1),
+ * and live Light/Dark ANSI palette switching (S4).
  */
 export class TerminalPool {
   private entries = new Map<string, PoolEntry>();
   private opts: PoolTerminalOptions;
+  private currentTheme: UITheme = "light";
   private mountedId: string | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private currentHost: HTMLElement | null = null;
 
   constructor(opts: PoolTerminalOptions) {
     this.opts = opts;
+  }
+
+  public setTheme(theme: UITheme): void {
+    this.currentTheme = theme;
+    const xtermTheme = getXtermTheme(theme);
+    for (const entry of this.entries.values()) {
+      entry.term.options.theme = xtermTheme;
+    }
   }
 
   public ensure(processId: string, initialReplay?: string): void {
@@ -65,17 +112,45 @@ export class TerminalPool {
       fontSize: 13.5,
       lineHeight: 1.25,
       scrollback: 5000,
-      theme: SHARED_THEME,
+      theme: getXtermTheme(this.currentTheme),
     });
 
     const fit = new FitAddon();
     term.loadAddon(fit);
 
     term.attachCustomKeyEventHandler((ev: KeyboardEvent) => {
+      if (ev.type === "keydown") {
+        const k = ev.key.toLowerCase();
+        if (ev.ctrlKey && !ev.altKey && k === "c" && (ev.shiftKey || term.hasSelection())) {
+          const sel = term.getSelection();
+          if (sel) {
+            ev.preventDefault();
+            void copyToClipboard(sel);
+            term.clearSelection();
+            return false;
+          }
+        }
+        if (ev.ctrlKey && !ev.altKey && k === "v") {
+          ev.preventDefault();
+          void readFromClipboard().then((text) => {
+            if (text) this.opts.onInput(processId, text);
+          });
+          return false;
+        }
+      }
+
       if (this.opts.isGlobalShortcut(ev)) {
-        return false; // Let window-level InTerm shortcut handler consume it
+        return false;
       }
       return true;
+    });
+
+    wrapper.addEventListener("contextmenu", (ev) => {
+      if (term.hasSelection()) {
+        ev.preventDefault();
+        void copyToClipboard(term.getSelection());
+        term.clearSelection();
+      }
     });
 
     term.onData((data) => {
@@ -101,7 +176,6 @@ export class TerminalPool {
     }
     if (!entry.opened) {
       entry.pendingChunks.push(data);
-      // Keep buffered pre-mount chunks bounded to ~512KB
       if (entry.pendingChunks.length > 512) {
         entry.pendingChunks.splice(0, entry.pendingChunks.length - 512);
       }

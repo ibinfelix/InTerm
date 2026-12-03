@@ -16,7 +16,9 @@ type rawTasksFile struct {
 
 type rawTask struct {
 	Label        string          `json:"label"`
+	TaskName     string          `json:"taskName"`
 	Type         string          `json:"type"`
+	Script       string          `json:"script"`
 	Command      string          `json:"command"`
 	Args         []any           `json:"args"`
 	DependsOn    json.RawMessage `json:"dependsOn"`
@@ -26,6 +28,13 @@ type rawTask struct {
 	Options      *struct {
 		Cwd string `json:"cwd"`
 	} `json:"options"`
+	Windows *struct {
+		Command string `json:"command"`
+		Args    []any  `json:"args"`
+		Options *struct {
+			Cwd string `json:"cwd"`
+		} `json:"options"`
+	} `json:"windows"`
 }
 
 // ParsedTasks holds the parsed VS Code tasks and any default group task label (FR-13, FR-15).
@@ -44,10 +53,12 @@ func ParseTasksFile(tasksJSONPath, workspaceFolder string) (ParsedTasks, error) 
 	return ParseTasksJSONC(raw, workspaceFolder)
 }
 
-// ParseTasksJSONC parses JSONC content (supporting // comments, /* */ block comments,
-// trailing commas, and ${workspaceFolder} substitution).
+// ParseTasksJSONC parses JSONC content (supporting UTF-8 BOM, // comments, /* */ block comments,
+// trailing commas, Windows overrides, npm scripts, and ${workspaceFolder} substitution).
 func ParseTasksJSONC(data []byte, workspaceFolder string) (ParsedTasks, error) {
-	cleanJSON := StripJSONC(string(data))
+	// Strip UTF-8 BOM if present (common on Windows editors)
+	rawStr := strings.TrimPrefix(string(data), "\xef\xbb\xbf")
+	cleanJSON := StripJSONC(rawStr)
 	var doc rawTasksFile
 	if err := json.Unmarshal([]byte(cleanJSON), &doc); err != nil {
 		return ParsedTasks{}, fmt.Errorf("parse tasks.json: %w", err)
@@ -60,12 +71,51 @@ func ParseTasksJSONC(data []byte, workspaceFolder string) (ParsedTasks, error) {
 	for _, rt := range doc.Tasks {
 		label := strings.TrimSpace(rt.Label)
 		if label == "" {
+			label = strings.TrimSpace(rt.TaskName)
+		}
+		if label == "" && strings.TrimSpace(rt.Script) != "" {
+			if strings.TrimSpace(rt.Type) != "" {
+				label = strings.TrimSpace(rt.Type) + ": " + strings.TrimSpace(rt.Script)
+			} else {
+				label = strings.TrimSpace(rt.Script)
+			}
+		}
+		if label == "" {
+			label = strings.TrimSpace(rt.Command)
+		}
+		if label == "" {
 			continue
 		}
 
-		cmd := substituteWorkspaceVars(rt.Command, workspaceFolder)
-		args := make([]string, 0, len(rt.Args))
-		for _, a := range rt.Args {
+		rawCmd := rt.Command
+		rawArgs := rt.Args
+		if rt.Windows != nil {
+			if strings.TrimSpace(rt.Windows.Command) != "" {
+				rawCmd = rt.Windows.Command
+			}
+			if len(rt.Windows.Args) > 0 {
+				rawArgs = rt.Windows.Args
+			}
+		}
+
+		// Handle VS Code npm/yarn/pnpm shorthand tasks (`"type": "npm", "script": "dev"`)
+		if strings.TrimSpace(rawCmd) == "" && strings.TrimSpace(rt.Script) != "" {
+			switch strings.ToLower(strings.TrimSpace(rt.Type)) {
+			case "npm", "":
+				rawCmd = "npm"
+				rawArgs = append([]any{"run", rt.Script}, rawArgs...)
+			case "pnpm":
+				rawCmd = "pnpm"
+				rawArgs = append([]any{"run", rt.Script}, rawArgs...)
+			case "yarn":
+				rawCmd = "yarn"
+				rawArgs = append([]any{rt.Script}, rawArgs...)
+			}
+		}
+
+		cmd := substituteWorkspaceVars(rawCmd, workspaceFolder)
+		args := make([]string, 0, len(rawArgs))
+		for _, a := range rawArgs {
 			switch v := a.(type) {
 			case string:
 				args = append(args, substituteWorkspaceVars(v, workspaceFolder))
@@ -77,14 +127,17 @@ func ParseTasksJSONC(data []byte, workspaceFolder string) (ParsedTasks, error) {
 		}
 
 		cwd := workspaceFolder
-		if rt.Options != nil && strings.TrimSpace(rt.Options.Cwd) != "" {
+		if rt.Windows != nil && rt.Windows.Options != nil && strings.TrimSpace(rt.Windows.Options.Cwd) != "" {
+			cwd = substituteWorkspaceVars(rt.Windows.Options.Cwd, workspaceFolder)
+		} else if rt.Options != nil && strings.TrimSpace(rt.Options.Cwd) != "" {
 			cwd = substituteWorkspaceVars(rt.Options.Cwd, workspaceFolder)
 		}
 
 		deps := parseDependsOn(rt.DependsOn)
 		dependsOrder := strings.ToLower(strings.TrimSpace(rt.DependsOrder))
-		if dependsOrder != "parallel" {
-			dependsOrder = "sequence"
+		if dependsOrder != "sequence" {
+			// VS Code defaults dependsOrder to "parallel" when omitted.
+			dependsOrder = "parallel"
 		}
 
 		isDefault := parseGroupIsDefault(rt.Group)

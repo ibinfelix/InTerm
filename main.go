@@ -57,43 +57,53 @@ func main() {
 	})
 
 	savedSettings := mgr.GetSettings()
-	bgType := application.BackgroundTypeTranslucent
-	winBackdrop := application.Acrylic
-	bgColour := application.NewRGBA(14, 16, 22, 0)
+	initialBackdrop := application.Acrylic
 	switch savedSettings.WindowBackdrop {
 	case manager.BackdropMica:
-		winBackdrop = application.Mica
+		initialBackdrop = application.Mica
 	case manager.BackdropSolidDark:
-		bgType = application.BackgroundTypeSolid
-		winBackdrop = application.None
-		bgColour = application.NewRGBA(13, 16, 22, 255)
+		initialBackdrop = application.None
+	}
+	initialWinTheme := application.Dark
+	if savedSettings.Theme == manager.ThemeLight {
+		initialWinTheme = application.Light
 	}
 
+	// DisableFramelessWindowDecorations prevents Wails WM_ACTIVATE from resetting our
+	// full-client DWM glass margins (-1) back to 1px while keeping DWM Acrylic/Mica active.
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "InTerm",
-		Width:            1240,
-		Height:           780,
-		MinWidth:         820,
-		MinHeight:        520,
+		Width:            1280,
+		Height:           800,
+		MinWidth:         860,
+		MinHeight:        540,
 		Frameless:        true,
-		BackgroundType:   bgType,
-		BackgroundColour: bgColour,
+		BackgroundType:   application.BackgroundTypeTranslucent,
+		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/",
 		Windows: application.WindowsWindow{
-			BackdropType:           winBackdrop,
-			Theme:                  application.Dark,
-			NonClientRegionSupport: true,
+			BackdropType:                      initialBackdrop,
+			Theme:                             initialWinTheme,
+			DisableFramelessWindowDecorations: true,
+			NonClientRegionSupport:            true,
 		},
 	})
 
-	// FR-17: Live runtime Windows backdrop switching (Acrylic / Mica / Solid Dark)
-	mgr.SetBackdropFunc(func(mode manager.BackdropMode) {
-		if mode == manager.BackdropSolidDark {
-			win.SetBackgroundColour(application.NewRGBA(13, 16, 22, 255))
-		} else {
-			win.SetBackgroundColour(application.NewRGBA(14, 16, 22, 0))
-		}
-		applyWindowsBackdrop(win.NativeWindow(), mode)
+	// Re-apply full-client DWM glass frame on show & focus
+	reapplyBackdrop := func() {
+		s := mgr.GetSettings()
+		applyWindowsBackdrop(win.NativeWindow(), s.WindowBackdrop, s.Theme)
+	}
+	win.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		reapplyBackdrop()
+	})
+	win.OnWindowEvent(events.Common.WindowFocus, func(_ *application.WindowEvent) {
+		reapplyBackdrop()
+	})
+
+	// FR-17 & S4: Live runtime Windows backdrop + Light/Dark material switching
+	mgr.SetBackdropFunc(func(mode manager.BackdropMode, theme manager.ThemeMode) {
+		applyWindowsBackdrop(win.NativeWindow(), mode, theme)
 	})
 
 	// FR-16: Native Windows folder picker for Saved Workspace Bookmarks

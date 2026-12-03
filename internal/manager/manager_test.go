@@ -1,9 +1,12 @@
 package manager
 
 import (
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"interm/internal/workspace"
 )
 
 func TestInstantStackKeywordMatching(t *testing.T) {
@@ -33,6 +36,35 @@ func TestInstantStackKeywordMatching(t *testing.T) {
 			t.Errorf("MatchesInstantStackKeyword(%q) = %v, want %v", tc.cmd, got, tc.want)
 		}
 	}
+
+	inlineCases := []struct {
+		cmd  string
+		want bool
+	}{
+		{"dir", true},
+		{"tree /f", true},
+		{"git branch", true},
+		{"git status", true},
+		{"ls -la", true},
+		{"man ls", true},
+		{"Get-Help Get-Process", true},
+		{"less README.md", true},
+		{"docker run --help", true},
+		{"git commit -h", true},
+		{"go help build", true},
+		{"tail -n 20 app.log", true},
+		{"tail -f app.log", false},
+		{"Start-Sleep -Seconds 10", false},
+		{"npm run dev", false},
+	}
+	for _, tc := range inlineCases {
+		if got := isInlineOnlyCommand(tc.cmd); got != tc.want {
+			t.Errorf("isInlineOnlyCommand(%q) = %v, want %v", tc.cmd, got, tc.want)
+		}
+	}
+	if !isInteractiveInlineCommand("man ls") || !isInteractiveInlineCommand("less README.md") || isInteractiveInlineCommand("dir") {
+		t.Error("unexpected isInteractiveInlineCommand classification")
+	}
 }
 
 func TestAutoStackGraceTimerAndProcessKill(t *testing.T) {
@@ -57,6 +89,8 @@ func TestAutoStackGraceTimerAndProcessKill(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewManager failed: %v", err)
 	}
+	mgr.wsStore = workspace.NewStore(t.TempDir())
+	mgr.historyStore = NewHistoryStore(filepath.Join(t.TempDir(), "history.json"))
 	defer mgr.Shutdown()
 
 	// Use short 150ms grace timer for fast automated verification
@@ -104,6 +138,8 @@ func TestManualCtrlEnterStackAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewManager failed: %v", err)
 	}
+	mgr.wsStore = workspace.NewStore(t.TempDir())
+	mgr.historyStore = NewHistoryStore(filepath.Join(t.TempDir(), "history.json"))
 	defer mgr.Shutdown()
 
 	res := mgr.ExecuteCommand("Start-Sleep -Seconds 10", true)

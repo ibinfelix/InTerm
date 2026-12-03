@@ -8,12 +8,14 @@ export interface OptionsMenuCallbacks {
   onRenameWorkspace: (path: string, newName: string) => Promise<WorkspaceBookmark[]>;
   onRemoveWorkspace: (path: string) => Promise<WorkspaceBookmark[]>;
   onUpdateSettings: (next: Settings) => Promise<Settings>;
+  onOpenDSAInspector: () => void;
   onClose: () => void;
 }
 
 /**
  * Essential Options & Saved Workspaces Menu (FR-16, FR-17):
- * Toggled via Ctrl+Shift+W or the workspace strip menu icon.
+ * Mounts the modal card ONCE on open and updates inner sections in place
+ * so interacting with dropdowns, keywords, or bookmarks never replays entrance animations.
  */
 export class OptionsMenu {
   private container: HTMLDivElement;
@@ -44,22 +46,23 @@ export class OptionsMenu {
     this.settings = settings;
     this.bookmarks = bookmarks;
     this.currentCwd = cwd;
-    if (this.openState) this.render();
+    if (this.openState) this.syncSections();
   }
 
   public setBookmarks(bookmarks: WorkspaceBookmark[]): void {
     this.bookmarks = bookmarks;
-    if (this.openState) this.render();
+    if (this.openState) this.renderBookmarksSection();
   }
 
   public setSettings(settings: Settings): void {
     this.settings = settings;
-    if (this.openState) this.render();
+    if (this.openState) this.syncSettingsInputs();
   }
 
   public setCwd(cwd: string): void {
     this.currentCwd = cwd;
-    if (this.openState) this.render();
+    const btn = document.getElementById("opt-bm-current");
+    if (btn) btn.title = cwd;
   }
 
   public toggle(): void {
@@ -71,10 +74,12 @@ export class OptionsMenu {
   }
 
   public open(): void {
+    if (this.openState) return;
     this.openState = true;
     this.renamingPath = null;
+    this.mountShell();
+    this.syncSections();
     this.container.classList.remove("hidden");
-    this.render();
   }
 
   public close(): void {
@@ -86,46 +91,9 @@ export class OptionsMenu {
     this.callbacks.onClose();
   }
 
-  private render(): void {
-    const bmHtml =
-      this.bookmarks.length === 0
-        ? `<div style="color: var(--text-muted); font-size: 12px; padding: 6px 2px;">No saved workspaces yet. Bookmark the current directory or pick a folder below.</div>`
-        : this.bookmarks
-            .map((b, idx) => {
-              const isRenaming = this.renamingPath === b.path;
-              const nameCell = isRenaming
-                ? `<div style="display:flex; gap:6px; align-items:center;">
-                     <input class="opt-input" id="bm-rename-input" value="${escapeHTML(b.name)}" style="width:180px;" />
-                     <button class="glass-btn glass-btn-primary" data-bm-save-rename="${idx}">Save</button>
-                   </div>`
-                : `<div class="workspace-item-name">${escapeHTML(b.name)}</div>`;
-
-              return `
-                <div class="workspace-item">
-                  <div class="workspace-item-info">
-                    ${nameCell}
-                    <div class="workspace-item-path" title="${escapeHTML(b.path)}">${escapeHTML(b.path)}</div>
-                  </div>
-                  <div class="workspace-item-actions">
-                    <button class="glass-btn glass-btn-primary" data-bm-open="${idx}" title="Switch prompt to this workspace">Open</button>
-                    <button class="glass-btn" data-bm-newwin="${idx}" title="Open in New Window">↗ New Window</button>
-                    <button class="glass-btn" data-bm-rename="${idx}" title="Rename bookmark">Rename</button>
-                    <button class="glass-btn glass-btn-danger" data-bm-remove="${idx}" title="Remove bookmark">×</button>
-                  </div>
-                </div>
-              `;
-            })
-            .join("");
-
-    const kwTags = (this.settings.instantStackKeywords ?? [])
-      .map(
-        (kw, idx) =>
-          `<span class="keyword-tag">${escapeHTML(kw)}<button data-kw-remove="${idx}" title="Remove">×</button></span>`,
-      )
-      .join("");
-
+  private mountShell(): void {
     this.container.innerHTML = `
-      <div class="modal-card glass-surface" role="dialog" aria-label="Options and Saved Workspaces">
+      <div class="modal-card modal-entering glass-surface" role="dialog" aria-label="Options and Saved Workspaces">
         <div class="modal-header">
           <span class="modal-title">Workspaces &amp; Essential Options</span>
           <button id="opt-close-btn" class="glass-btn">Esc</button>
@@ -137,10 +105,10 @@ export class OptionsMenu {
               <span class="opt-section-title">Saved Workspaces</span>
               <div style="display:flex; gap:6px;">
                 <button id="opt-bm-current" class="glass-btn glass-btn-primary" title="${escapeHTML(this.currentCwd)}">+ Bookmark Current</button>
-                <button id="opt-bm-pick" class="glass-btn">Pick Folder...</button>
+                <button id="opt-bm-pick" class="glass-btn">Pick Folder…</button>
               </div>
             </div>
-            <div class="workspace-list">${bmHtml}</div>
+            <div id="opt-workspaces-list" class="workspace-list"></div>
           </div>
 
           <!-- FR-17: Essential Settings -->
@@ -153,17 +121,28 @@ export class OptionsMenu {
                 <div style="font-size:11px; color:var(--text-muted);">Behavior of Top Bar pills on clean exit (exit code 0)</div>
               </div>
               <select id="opt-exit-mode" class="opt-select">
-                <option value="persistent" ${this.settings.exitPillMode === "persistent" ? "selected" : ""}>Persistent (Default)</option>
-                <option value="auto-dismiss-clean" ${this.settings.exitPillMode === "auto-dismiss-clean" ? "selected" : ""}>Auto-Dismiss Clean Exits (3s)</option>
+                <option value="persistent">Persistent (Default)</option>
+                <option value="auto-dismiss-clean">Auto-Dismiss Clean Exits (3s)</option>
               </select>
             </div>
 
             <div class="opt-row">
               <div>
                 <div>Auto-Stack Timeout (ms)</div>
-                <div style="font-size:11px; color:var(--text-muted);">Grace period before promoting foreground commands to Top Bar</div>
+                <div style="font-size:11px; color:var(--text-muted);">Grace period before promoting long-running commands to Top Bar</div>
               </div>
-              <input id="opt-timeout" class="opt-input" type="number" min="200" max="60000" step="100" value="${this.settings.autoStackTimeoutMs}" style="width:110px;" />
+              <input id="opt-timeout" class="opt-input" type="number" min="200" max="60000" step="100" style="width:110px;" />
+            </div>
+
+            <div class="opt-row">
+              <div>
+                <div>Color Theme</div>
+                <div style="font-size:11px; color:var(--text-muted);">Switch between bright Light Mode and Dark Mode</div>
+              </div>
+              <select id="opt-theme" class="opt-select">
+                <option value="light">Light (Bright Glass)</option>
+                <option value="dark">Dark</option>
+              </select>
             </div>
 
             <div class="opt-row">
@@ -172,9 +151,9 @@ export class OptionsMenu {
                 <div style="font-size:11px; color:var(--text-muted);">Native Windows 11 translucent material or opaque dark mode</div>
               </div>
               <select id="opt-backdrop" class="opt-select">
-                <option value="acrylic" ${this.settings.windowBackdrop === "acrylic" ? "selected" : ""}>Acrylic</option>
-                <option value="mica" ${this.settings.windowBackdrop === "mica" ? "selected" : ""}>Mica</option>
-                <option value="solid" ${this.settings.windowBackdrop === "solid" ? "selected" : ""}>Solid Dark</option>
+                <option value="acrylic">Acrylic</option>
+                <option value="mica">Mica</option>
+                <option value="solid">Solid Dark</option>
               </select>
             </div>
 
@@ -185,90 +164,79 @@ export class OptionsMenu {
                   <div style="font-size:11px; color:var(--text-muted);">Command prefixes that immediately detach into Top Bar</div>
                 </div>
                 <div style="display:flex; gap:6px;">
-                  <input id="opt-kw-input" class="opt-input" placeholder="e.g. cargo watch" style="width:160px;" />
+                  <input id="opt-kw-input" class="opt-input" placeholder="e.g. cargo watch" style="width:165px;" />
                   <button id="opt-kw-add" class="glass-btn">Add</button>
                 </div>
               </div>
-              <div class="keyword-tags">${kwTags}</div>
+              <div id="opt-keywords-tags" class="keyword-tags"></div>
+            </div>
+          </div>
+
+          <div class="opt-section">
+            <span class="opt-section-title">Diagnostics &amp; Evaluation</span>
+            <div class="opt-row">
+              <div>
+                <div>Live DSA Inspector</div>
+                <div style="font-size:11px; color:var(--text-muted);">View real-time operation counters across all 6 /internal/dsa/ modules (Ctrl+Shift+I or :stats)</div>
+              </div>
+              <button id="opt-open-dsa" class="glass-btn glass-btn-primary">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3v18h18"/><path d="M7 16l4-6 4 3 5-7"/>
+                </svg>
+                <span>Open DSA Inspector</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="opt-section">
+            <span class="opt-section-title">Keyboard Shortcuts</span>
+            <div class="opt-row" style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-secondary); flex-wrap:wrap; gap:8px;">
+              <span><strong>Ctrl+Enter</strong> Stack cmd</span>
+              <span><strong>Ctrl+1..9</strong> Toggle pill</span>
+              <span><strong>Shift+Esc</strong> Hide pill</span>
+              <span><strong>Ctrl+Tab</strong> Cycle pills</span>
+              <span><strong>Ctrl+W</strong> Close/Kill pill</span>
+              <span><strong>Ctrl+Shift+R</strong> Restart</span>
+              <span><strong>Ctrl+Shift+D</strong> Top alert</span>
+              <span><strong>Ctrl+,</strong> Menu</span>
+              <span><strong>Ctrl+Shift+I</strong> DSA</span>
             </div>
           </div>
         </div>
       </div>
     `;
 
-    this.bindRenderedEvents();
+    const card = this.container.querySelector(".modal-card");
+    card?.addEventListener("animationend", () => card.classList.remove("modal-entering"), { once: true });
+
+    this.bindStaticEvents();
   }
 
-  private bindRenderedEvents(): void {
+  private bindStaticEvents(): void {
     document.getElementById("opt-close-btn")?.addEventListener("click", () => this.close());
+    document.getElementById("opt-open-dsa")?.addEventListener("click", () => {
+      this.close();
+      this.callbacks.onOpenDSAInspector();
+    });
 
     document.getElementById("opt-bm-current")?.addEventListener("click", async () => {
       this.bookmarks = await this.callbacks.onBookmarkCurrent();
-      this.render();
+      this.renderBookmarksSection();
     });
 
     document.getElementById("opt-bm-pick")?.addEventListener("click", async () => {
       try {
         this.bookmarks = await this.callbacks.onPickAndBookmark();
-        this.render();
+        this.renderBookmarksSection();
       } catch {
-        // User cancelled directory picker
+        // User cancelled native folder picker
       }
-    });
-
-    this.container.querySelectorAll<HTMLButtonElement>("[data-bm-open]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const bm = this.bookmarks[Number(btn.dataset.bmOpen)];
-        if (!bm) return;
-        await this.callbacks.onSwitchWorkspace(bm.path);
-        this.close();
-      });
-    });
-
-    this.container.querySelectorAll<HTMLButtonElement>("[data-bm-newwin]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const bm = this.bookmarks[Number(btn.dataset.bmNewwin)];
-        if (!bm) return;
-        await this.callbacks.onOpenNewWindow(bm.path);
-      });
-    });
-
-    this.container.querySelectorAll<HTMLButtonElement>("[data-bm-rename]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const bm = this.bookmarks[Number(btn.dataset.bmRename)];
-        if (!bm) return;
-        this.renamingPath = bm.path;
-        this.render();
-        const input = document.getElementById("bm-rename-input") as HTMLInputElement | null;
-        input?.focus();
-        input?.select();
-      });
-    });
-
-    this.container.querySelectorAll<HTMLButtonElement>("[data-bm-save-rename]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const bm = this.bookmarks[Number(btn.dataset.bmSaveRename)];
-        const input = document.getElementById("bm-rename-input") as HTMLInputElement | null;
-        if (!bm || !input) return;
-        this.bookmarks = await this.callbacks.onRenameWorkspace(bm.path, input.value);
-        this.renamingPath = null;
-        this.render();
-      });
-    });
-
-    this.container.querySelectorAll<HTMLButtonElement>("[data-bm-remove]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const bm = this.bookmarks[Number(btn.dataset.bmRemove)];
-        if (!bm) return;
-        this.bookmarks = await this.callbacks.onRemoveWorkspace(bm.path);
-        this.render();
-      });
     });
 
     const saveNext = async (patch: Partial<Settings>) => {
       const next: Settings = { ...this.settings, ...patch };
       this.settings = await this.callbacks.onUpdateSettings(next);
-      this.render();
+      this.syncSettingsInputs();
     };
 
     (document.getElementById("opt-exit-mode") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
@@ -283,6 +251,11 @@ export class OptionsMenu {
       }
     });
 
+    (document.getElementById("opt-theme") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value as Settings["theme"];
+      void saveNext({ theme: val });
+    });
+
     (document.getElementById("opt-backdrop") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       const val = (e.target as HTMLSelectElement).value as Settings["windowBackdrop"];
       void saveNext({ windowBackdrop: val });
@@ -291,10 +264,11 @@ export class OptionsMenu {
     const addKeyword = () => {
       const input = document.getElementById("opt-kw-input") as HTMLInputElement | null;
       const val = input?.value.trim();
-      if (!val) return;
+      if (!val || !input) return;
       const list = [...(this.settings.instantStackKeywords ?? [])];
       if (!list.some((k) => k.toLowerCase() === val.toLowerCase())) {
         list.push(val);
+        input.value = "";
         void saveNext({ instantStackKeywords: list });
       }
     };
@@ -306,12 +280,131 @@ export class OptionsMenu {
         addKeyword();
       }
     });
+  }
 
-    this.container.querySelectorAll<HTMLButtonElement>("[data-kw-remove]").forEach((btn) => {
+  private syncSections(): void {
+    this.renderBookmarksSection();
+    this.syncSettingsInputs();
+  }
+
+  private renderBookmarksSection(): void {
+    const listEl = document.getElementById("opt-workspaces-list");
+    if (!listEl) return;
+
+    if (this.bookmarks.length === 0) {
+      listEl.innerHTML = `<div style="color: var(--text-muted); font-size: 12px; padding: 6px 2px;">No saved workspaces yet. Bookmark the current directory or pick a folder above.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = this.bookmarks
+      .map((b, idx) => {
+        const isRenaming = this.renamingPath === b.path;
+        const nameCell = isRenaming
+          ? `<div style="display:flex; gap:6px; align-items:center;">
+               <input class="opt-input" id="bm-rename-input" value="${escapeHTML(b.name)}" style="width:180px;" />
+               <button class="glass-btn glass-btn-primary" data-bm-save-rename="${idx}">Save</button>
+             </div>`
+          : `<div class="workspace-item-name">${escapeHTML(b.name)}</div>`;
+
+        return `
+          <div class="workspace-item">
+            <div class="workspace-item-info">
+              ${nameCell}
+              <div class="workspace-item-path" title="${escapeHTML(b.path)}">${escapeHTML(b.path)}</div>
+            </div>
+            <div class="workspace-item-actions">
+              <button class="glass-btn glass-btn-primary" data-bm-open="${idx}" title="Switch prompt to this workspace">Open</button>
+              <button class="glass-btn" data-bm-newwin="${idx}" title="Open in New Window">↗ New Window</button>
+              <button class="glass-btn" data-bm-rename="${idx}" title="Rename bookmark">Rename</button>
+              <button class="glass-btn glass-btn-danger" data-bm-remove="${idx}" title="Remove bookmark">×</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-bm-open]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const bm = this.bookmarks[Number(btn.dataset.bmOpen)];
+        if (!bm) return;
+        await this.callbacks.onSwitchWorkspace(bm.path);
+        this.close();
+      });
+    });
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-bm-newwin]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const bm = this.bookmarks[Number(btn.dataset.bmNewwin)];
+        if (!bm) return;
+        await this.callbacks.onOpenNewWindow(bm.path);
+      });
+    });
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-bm-rename]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const bm = this.bookmarks[Number(btn.dataset.bmRename)];
+        if (!bm) return;
+        this.renamingPath = bm.path;
+        this.renderBookmarksSection();
+        const input = document.getElementById("bm-rename-input") as HTMLInputElement | null;
+        input?.focus();
+        input?.select();
+      });
+    });
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-bm-save-rename]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const bm = this.bookmarks[Number(btn.dataset.bmSaveRename)];
+        const input = document.getElementById("bm-rename-input") as HTMLInputElement | null;
+        if (!bm || !input) return;
+        this.bookmarks = await this.callbacks.onRenameWorkspace(bm.path, input.value);
+        this.renamingPath = null;
+        this.renderBookmarksSection();
+      });
+    });
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-bm-remove]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const bm = this.bookmarks[Number(btn.dataset.bmRemove)];
+        if (!bm) return;
+        this.bookmarks = await this.callbacks.onRemoveWorkspace(bm.path);
+        this.renderBookmarksSection();
+      });
+    });
+  }
+
+  private syncSettingsInputs(): void {
+    const exitSel = document.getElementById("opt-exit-mode") as HTMLSelectElement | null;
+    if (exitSel) exitSel.value = this.settings.exitPillMode;
+
+    const timeoutEl = document.getElementById("opt-timeout") as HTMLInputElement | null;
+    if (timeoutEl) timeoutEl.value = String(this.settings.autoStackTimeoutMs);
+
+    const themeSel = document.getElementById("opt-theme") as HTMLSelectElement | null;
+    if (themeSel) themeSel.value = this.settings.theme || "light";
+
+    const backdropSel = document.getElementById("opt-backdrop") as HTMLSelectElement | null;
+    if (backdropSel) backdropSel.value = this.settings.windowBackdrop;
+
+    const tagsEl = document.getElementById("opt-keywords-tags");
+    if (!tagsEl) return;
+
+    tagsEl.innerHTML = (this.settings.instantStackKeywords ?? [])
+      .map(
+        (kw, idx) =>
+          `<span class="keyword-tag">${escapeHTML(kw)}<button data-kw-remove="${idx}" title="Remove">×</button></span>`,
+      )
+      .join("");
+
+    tagsEl.querySelectorAll<HTMLButtonElement>("[data-kw-remove]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
         const idx = Number(btn.dataset.kwRemove);
         const list = (this.settings.instantStackKeywords ?? []).filter((_, i) => i !== idx);
-        void saveNext({ instantStackKeywords: list });
+        this.settings = await this.callbacks.onUpdateSettings({
+          ...this.settings,
+          instantStackKeywords: list,
+        });
+        this.syncSettingsInputs();
       });
     });
   }

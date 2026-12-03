@@ -8,6 +8,7 @@
 /build/bin/
 /bin/
 /dist/
+docs/*
 
 # Frontend dependencies & builds
 frontend/node_modules/
