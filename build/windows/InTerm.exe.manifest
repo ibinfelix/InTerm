@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  InTerm application manifest (BL-004). `wails3 generate syso` requires one to embed the app icon.
+
+  DPI awareness MUST be declared here. Once an exe carries any manifest, Wails' runtime
+  setupDPIAwareness() skips its own per-monitor setup, and the window renders DPI-unaware
+  (bitmap-stretched, blurry text at 125%/150% scaling). Declaring per-monitor V2 restores the exact
+  mode that manifest-less v1.0 builds got from Wails at runtime.
+
+  Nothing else is declared (no Common-Controls v6, supportedOS or execution level entries), so the rest
+  of Windows' behavior is unchanged from v1.0.
+-->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="InTerm" version="1.0.0.0" processorArchitecture="amd64"/>
+  <asmv3:application>
+    <asmv3:windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">permonitorv2,permonitor</dpiAwareness>
+    </asmv3:windowsSettings>
+  </asmv3:application>
+</assembly>

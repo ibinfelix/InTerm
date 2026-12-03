@@ -1,0 +1,196 @@
+{"t":0,"resize":[155,29]}
+{"t":93,"d":"\u001b[1t\u001b[c\u001b[?1004h\u001b[?9001h"}
+{"t":429,"d":"\u001b]777;INTERM_START\u0007"}
+{"t":445,"d":"\u001b[6n"}
+{"t":1393,"d":"\u001b[?2026$p\u001b[?2027$p\u001b]11;?\u0007\u001b[>4m\u001b[?1049h\u001b[?25l\u001b[?5W\u001b[?2004h\u001b[?1004h\u001b[>4;2m\u001b[>5u\u001b[?u\u001b]7501;state=blocked:kind=auth:app=antigravity:msg=U2lnbiBpbiByZXF1aXJlZA==\u0007\u001b[H\u001b[2J\n\u001b[5C\u001b[38;2;219;177;49m▄\u001b[38;2;242;146;46;48;2;246;145;46m▀\u001b[38;2;240;114;54;48;2;243;115;55m▀\u001b[38;2;240;88;59;49m▄\u001b[m\n\u001b[5D\u001b[38;2;158;195;69;48;2;134;198;78m▀\u001b[38;2;181;180;62;48;2;117;180;94m▀\u001b[38;2;226;153;61;48;2;204;149;77m▀\u001b[38;2;246;122;52;48;2;239;121;71m▀\u001b[38;2;248;106;53;48;2;225;102;82m▀\u001b[38;2;239;84;66;48;2;225;79;89m▀\u001b[m\n\u001b[7D\u001b[38;2;124;194;81;48;2;128;198;84m▀\u001b[38;2;113;194;92;48;2;84;184;129m▀\u001b[38;2;92;169;143;48;2;64;151;222m▀\u001b[38;2;92;145;179;49m▀\u001b[38;2;131;115;176m▀\u001b[38;2;116;111;195;48;2;74;126;228m▀\u001b[38;2;153;93;168;48;2;112;110;206m▀\u001b[38;2;156;91;151;48;2;143;100;180m▀\u001b[m\r\n  \u001b[38;2;109;198;148m▄\u001b[38;2;97;195;125;48;2;98;186;213m▀\u001b[38;2;67;174;171;48;2;71;168;220m▀\u001b[m    \u001b[38;2;74;128;234;48;2;61;137;251m▀\u001b[38;2;108;115;216;48;2;74;129;240m▀\u001b[38;2;101;121;225;49m▄\u001b[m\r\n \u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\r\n\n Welcome to the \u001b[38;2;66;133;244mAntigravity CLI\u001b[m. You are currently not signed in.\r\n\n ⣷  Signing in...\u001b[6n"}
+{"t":1804,"resize":[152,17]}
+{"t":1833,"d":"\u001b[1;1H\u001b[?1003h\u001b[?1006h\u001b[0 q\u001b]7501;state=idle:app=antigravity\u0007\u001b[2;6H \u001b[38;2;219;177;49m▄\u001b[38;2;242;146;46;48;2;246;145;46m▀\u001b[38;2;240;114;54;48;2;243;115;55m▀\u001b[38;2;240;88;59;49m▄\u001b[m        \u001b[94;1mAntigravity CLI 1.5.23\u001b[m\u001b[3;5H \u001b[38;2;158;195;69;48;2;134;198;78m▀\u001b[38;2;181;180;62;48;2;117;180;94m▀\u001b[38;2;226;153;61;48;2;204;149;77m▀\u001b[38;2;246;122;52;48;2;239;121;71m▀\u001b[38;2;248;106;53;48;2;225;102;82m▀\u001b[38;2;239;84;66;48;2;225;79;89m▀\u001b[m       \u001b[dev@example.com\u001b[m\r\n    \u001b[38;2;124;194;81;48;2;128;198;84m▀\u001b[38;2;113;194;92;48;2;84;184;129m▀\u001b[38;2;92;169;143;48;2;64;151;222m▀\u001b[38;2;92;145;179;49m▀\u001b[38;2;131;115;176m▀\u001b[38;2;116;111;195;48;2;74;126;228m▀\u001b[38;2;153;93;168;48;2;112;110;206m▀\u001b[38;2;156;91;151;48;2;143;100;180m▀\u001b[m      \u001b[90m~/Documents/Uni/InTerm\u001b[m\r\n   \u001b[38;2;109;198;148m▄\u001b[38;2;97;195;125;48;2;98;186;213m▀\u001b[38;2;67;174;171;48;2;71;168;220m▀\u001b[m    \u001b[38;2;74;128;234;48;2;61;137;251m▀\u001b[38;2;108;115;216;48;2;74;129;240m▀\u001b[38;2;101;121;225;49m▄\u001b[m\r\n  \u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\r\n\n\u001b[K\n\n\u001b[K\u001b[16B\u001b[90m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[94m>\u001b[m\r\n\u001b[90m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[90m? for shortcuts\u001b[m\u001b[27;3H\u001b[?25h\u001b[6n\u001b[10;18H\u001b[?1002h\u001b[?1003h"}
+{"t":1845,"d":"\u001b[?25l\u001b[H\u001b[2J\n\u001b[6C\u001b[38;2;219;177;49m▄\u001b[38;2;242;146;46;48;2;246;145;46m▀\u001b[38;2;240;114;54;48;2;243;115;55m▀\u001b[38;2;240;88;59;49m▄\u001b[m        \u001b[94;1mAntigravity CLI 1.5.23\u001b[m\u001b[3;6H\u001b[38;2;158;195;69;48;2;134;198;78m▀\u001b[38;2;181;180;62;48;2;117;180;94m▀\u001b[38;2;226;153;61;48;2;204;149;77m▀\u001b[38;2;246;122;52;48;2;239;121;71m▀\u001b[38;2;248;106;53;48;2;225;102;82m▀\u001b[38;2;239;84;66;48;2;225;79;89m▀\u001b[m       \u001b[dev@example.com\u001b[m\u001b[4;5H\u001b[38;2;124;194;81;48;2;128;198;84m▀\u001b[38;2;113;194;92;48;2;84;184;129m▀\u001b[38;2;92;169;143;48;2;64;151;222m▀\u001b[38;2;92;145;179;49m▀\u001b[38;2;131;115;176m▀\u001b[38;2;116;111;195;48;2;74;126;228m▀\u001b[38;2;153;93;168;48;2;112;110;206m▀\u001b[38;2;156;91;151;48;2;143;100;180m▀\u001b[m      \u001b[90m~/Documents/Uni/InTerm\u001b[m\r\n   \u001b[38;2;109;198;148m▄\u001b[38;2;97;195;125;48;2;98;186;213m▀\u001b[38;2;67;174;171;48;2;71;168;220m▀\u001b[m    \u001b[38;2;74;128;234;48;2;61;137;251m▀\u001b[38;2;108;115;216;48;2;74;129;240m▀\u001b[38;2;101;121;225;49m▄\u001b[m\r\n  \u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\r\u001b[8B\u001b[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[94m>\u001b[m\r\n\u001b[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[90m? for shortcuts\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":1846,"resize":[152,17]}
+{"t":1854,"d":"\u001b[?25l\u001b[2;19H\u001b[38;2;138;180;248;1mAntigravity CLI 1.5.23\u001b[m\u001b[3;19H\u001b[38;2;154;160;dev@example.com\u001b[m\u001b[4;19H\u001b[38;2;154;160;166m~/Documents/Uni/InTerm\u001b[m\r\u001b[10B\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;138;180;248m>\u001b[m\r\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;154;160;166m? for shortcuts\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":1869,"d":"\u001b]11;?\u0007"}
+{"t":2317,"d":"\u001b]11;?\u0007\u001b]11;?\u0007"}
+{"t":3102,"d":"\u001b[?25l\r\u001b[7A\u001b[38;2;249;171;0m⚠ Warning\u001b[m\r\n\u001b[38;2;138;180;248;1m  ⎿  \u001b[38;2;189;193;198;22m\"Gemini 4 Argon (High)\" is no longer available. Using \"Gemini 4 Neon (High)\".\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":3117,"d":"\u001b[?25l\u001b[4;19H\u001b[38;2;154;160;166mGemini 4 Neon (High)\u001b[m\u001b[K\u001b[5;19H\u001b[38;2;154;160;166m~/Documents/Uni/InTerm\u001b[m\u001b[17;133H\u001b[38;2;154;160;166mGemini 4 Neon · hig\u001b[?7lh\u001b[?7h\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":3821,"d":"\u001b[?25l\u001b[3;36H\u001b[38;2;154;160;166m (Google AI Pro)\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":4222,"d":"\u001b[?25l\u001b[38;2;154;160;166mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)\u001b[m\u001b[17;126H\u001b[38;2;249;171;0mauto\u001b[38;2;154;160;166m · \u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":4557,"d":"\u001b[?25la\u001b[K\u001b[17;125H\u001b[1K \u001b[38;2;249;171;0ma\u001b[m\u001b[15;4H\u001b[?25h"}
+{"t":4622,"d":"\u001b[?25ls\u001b[?25h"}
+{"t":4749,"d":"\u001b[?25lk\u001b[?25h"}
+{"t":4957,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":5149,"d":"\u001b[?25lm\u001b[?25h"}
+{"t":5277,"d":"\u001b[?25le\u001b[?25h"}
+{"t":5501,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":5581,"d":"\u001b[?25la\u001b[?25h"}
+{"t":5741,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":5933,"d":"\u001b[?25ls\u001b[?25h"}
+{"t":6094,"d":"\u001b[?25li\u001b[?25h"}
+{"t":6285,"d":"\u001b[?25ll\u001b[?25h"}
+{"t":6494,"d":"\u001b[?25ll\u001b[?25h"}
+{"t":6573,"d":"\u001b[?25ly\u001b[?25h"}
+{"t":6733,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":7421,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":7517,"d":"\u001b[?25lp\u001b[?25h"}
+{"t":7597,"d":"\u001b[?25lt\u001b[?25h"}
+{"t":7774,"d":"\u001b[?25li\u001b[?25h"}
+{"t":7853,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":7933,"d":"\u001b[?25ln\u001b[?25h"}
+{"t":8958,"d":"\u001b[?25l\b \b\u001b[?25h"}
+{"t":9661,"d":"\u001b[?25l\u001b[5D\u001b[K\u001b[?25h"}
+{"t":10093,"d":"\u001b[?25lm\u001b[?25h"}
+{"t":10365,"d":"\u001b[?25lu\u001b[?25h"}
+{"t":10541,"d":"\u001b[?25ll\u001b[?25h"}
+{"t":10623,"d":"\u001b[?25lt\u001b[?25h"}
+{"t":10765,"d":"\u001b[?25li\u001b[?25h"}
+{"t":10976,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":11262,"d":"\u001b[?25lp\u001b[?25h"}
+{"t":11741,"d":"\u001b[?25l\b \b\u001b[?25h"}
+{"t":11949,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":12029,"d":"\u001b[?25lp\u001b[?25h"}
+{"t":12669,"d":"\u001b[?25lt\u001b[?25h"}
+{"t":12797,"d":"\u001b[?25li\u001b[?25h"}
+{"t":12893,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":12958,"d":"\u001b[?25ln\u001b[?25h"}
+{"t":13101,"d":"\u001b[?25ls\u001b[?25h"}
+{"t":13261,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":13469,"d":"\u001b[?25lq\u001b[?25h"}
+{"t":13549,"d":"\u001b[?25lu\u001b[?25h"}
+{"t":13725,"d":"\u001b[?25le\u001b[?25h"}
+{"t":13885,"d":"\u001b[?25ls\u001b[?25h"}
+{"t":14109,"d":"\u001b[?25lt\u001b[?25h"}
+{"t":14157,"d":"\u001b[?25li\u001b[?25h"}
+{"t":14237,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":14318,"d":"\u001b[?25ln\u001b[?25h"}
+{"t":14733,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":14925,"d":"\u001b[?25l(\u001b[?25h"}
+{"t":15197,"d":"\u001b[?25lf\u001b[?25h"}
+{"t":15293,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":15405,"d":"\u001b[?25lr\u001b[?25h"}
+{"t":15517,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":15613,"d":"\u001b[?25lt\u001b[?25h"}
+{"t":15869,"d":"\u001b[?25le\u001b[?25h"}
+{"t":15949,"d":"\u001b[?25ll\u001b[?25h"}
+{"t":16093,"d":"\u001b[?25le\u001b[?25h"}
+{"t":16285,"d":"\u001b[?25lm\u001b[?25h"}
+{"t":16413,"d":"\u001b[?25le\u001b[?25h"}
+{"t":16589,"d":"\u001b[?25lt\u001b[?25h"}
+{"t":16749,"d":"\u001b[?25lr\u001b[?25h"}
+{"t":16845,"d":"\u001b[?25ly\u001b[?25h"}
+{"t":17101,"d":"\u001b[?25l,\u001b[?25h"}
+{"t":17246,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":17373,"d":"\u001b[?25ln\u001b[?25h"}
+{"t":17437,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":17629,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":17677,"d":"\u001b[?25lf\u001b[?25h"}
+{"t":17805,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":17981,"d":"\u001b[?25ll\u001b[?25h"}
+{"t":18141,"d":"\u001b[?25ll\u001b[?25h"}
+{"t":18365,"d":"\u001b[?25lo\u001b[?25h"}
+{"t":18478,"d":"\u001b[?25lw\u001b[?25h"}
+{"t":18589,"d":"\u001b[?25l\u001b[C\u001b[?25h"}
+{"t":18781,"d":"\u001b[?25lu\u001b[?25h"}
+{"t":19309,"d":"\u001b[?25lp\u001b[?25h"}
+{"t":19533,"d":"\u001b[?25l)\u001b[?25h"}
+{"t":20445,"d":"\u001b[?25l\u001b[67D\u001b[K\u001b[?25h"}
+{"t":20461,"d":"\u001b[?25l\r\n\n\u001b[38;2;154;160;166m? for shortcuts\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":20496,"d":"\u001b[?25l\u001b]7501;state=working:app=antigravity\u0007\r\u001b[7A\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;138;180;248;1m> ask me a silly multi options question (for telemetry, no follow up)\u001b[m\u001b[K\r\u001b[4B⣷  \u001b[38;2;138;180;248mGener\u001b[38;2;154;160;166mating...\u001b[m\r\u001b[4B\u001b[38;2;154;160;166mesc to cancel\u001b[m  \u001b[15;3H\u001b[?25h"}
+{"t":20589,"d":"\u001b[?25l\r\u001b[2A⣯  \u001b[38;2;154;160;166mG\u001b[38;2;138;180;248menera\u001b[m\n\n\u001b[7D\u001b[?25h"}
+{"t":20685,"d":"\u001b[?25l\r\u001b[2A⣟  \u001b[38;2;154;160;166mGe\u001b[38;2;138;180;248mnerat\u001b[m\n\n\u001b[8D\u001b[?25h"}
+{"t":20797,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;154;160;166mGene\u001b[38;2;138;180;248mratin\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":20893,"d":"\u001b[?25l\r\u001b[2A⢿  \u001b[38;2;154;160;166mGener\u001b[38;2;138;180;248mating\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":20990,"d":"\u001b[?25l\r\u001b[2A⣻  \u001b[38;2;154;160;166mGenera\u001b[38;2;138;180;248mting.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21085,"d":"\u001b[?25l\r\u001b[2A⣽  \u001b[38;2;154;160;166mGenerat\u001b[38;2;138;180;248ming..\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21198,"d":"\u001b[?25l\r\u001b[2A⣾  \u001b[38;2;154;160;166mGeneratin\u001b[38;2;138;180;248mg...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21293,"d":"\u001b[?25l\r\u001b[2A⣷  \u001b[38;2;154;160;166mGenerating\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21389,"d":"\u001b[?25l\r\u001b[2A⣯  \u001b[38;2;154;160;166mGenerating.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21485,"d":"\u001b[?25l\r\u001b[2A⣟  \u001b[38;2;154;160;166mGenerating..\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21597,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;154;160;166mGenerating...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":21693,"d":"\u001b[?25l\r\u001b[2A⢿ \n\n\u001b[?25h"}
+{"t":21789,"d":"\u001b[?25l\r\u001b[2A⣻ \n\n\u001b[?25h"}
+{"t":21886,"d":"\u001b[?25l\r\u001b[2A⣽ \n\n\u001b[?25h"}
+{"t":22014,"d":"\u001b[?25l\r\u001b[2A⣾ \n\n\u001b[?25h"}
+{"t":22120,"d":"\u001b[?25l\r\u001b[2A⣷  \u001b[38;2;138;180;248mG\u001b[m\n\n\b\b\u001b[?25h"}
+{"t":22205,"d":"\u001b[?25l\r\u001b[2A⣯  \u001b[38;2;138;180;248mGe\u001b[m\n\n\b\b\b\u001b[?25h"}
+{"t":22302,"d":"\u001b[?25l\r\u001b[2A⣟  \u001b[38;2;138;180;248mGen\u001b[m\n\n\u001b[4D\u001b[?25h"}
+{"t":22414,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;138;180;248mGener\u001b[m\n\n\u001b[6D\u001b[?25h"}
+{"t":22493,"d":"\u001b[?25l\r\u001b[2A⢿  \u001b[38;2;154;160;166mG\u001b[38;2;138;180;248menera\u001b[m\n\n\u001b[7D\u001b[?25h"}
+{"t":22590,"d":"\u001b[?25l\r\u001b[2A⣻  \u001b[38;2;154;160;166mGe\u001b[38;2;138;180;248mnerat\u001b[m\n\n\u001b[8D\u001b[?25h"}
+{"t":22685,"d":"\u001b[?25l\r\u001b[2A⣽  \u001b[38;2;154;160;166mGen\u001b[38;2;138;180;248merati\u001b[m\n\n\u001b[9D\u001b[?25h"}
+{"t":22797,"d":"\u001b[?25l\r\u001b[2A⣾  \u001b[38;2;154;160;166mGener\u001b[38;2;138;180;248mating\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":22893,"d":"\u001b[?25l\r\u001b[2A⣷  \u001b[38;2;154;160;166mGenera\u001b[38;2;138;180;248mting.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23037,"d":"\u001b[?25l\r\u001b[2A⣯  \u001b[38;2;154;160;166mGenerat\u001b[38;2;138;180;248ming..\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23085,"d":"\u001b[?25l\r\u001b[2A⣟  \u001b[38;2;154;160;166mGenerati\u001b[38;2;138;180;248mng...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23197,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;154;160;166mGenerating\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23293,"d":"\u001b[?25l\r\u001b[2A⢿  \u001b[38;2;154;160;166mGenerating.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23389,"d":"\u001b[?25l\r\u001b[2A⣻  \u001b[38;2;154;160;166mGenerating..\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23485,"d":"\u001b[?25l\r\u001b[2A⣽  \u001b[38;2;154;160;166mGenerating...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":23597,"d":"\u001b[?25l\r\u001b[2A⣾ \n\n\u001b[?25h"}
+{"t":23693,"d":"\u001b[?25l\r\u001b[2A⣷ \n\n\u001b[?25h"}
+{"t":23789,"d":"\u001b[?25l\r\u001b[2A⣯ \n\n\u001b[?25h"}
+{"t":23886,"d":"\u001b[?25l\r\u001b[2A⣟ \n\n\u001b[?25h"}
+{"t":24000,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;138;180;248mG\u001b[m\n\n\b\b\u001b[?25h"}
+{"t":24093,"d":"\u001b[?25l\r\u001b[2A⢿  \u001b[38;2;138;180;248mGe\u001b[m\n\n\b\b\b\u001b[?25h"}
+{"t":24189,"d":"\u001b[?25l\r\u001b[2A⣻  \u001b[38;2;138;180;248mGen\u001b[m\n\n\u001b[4D\u001b[?25h"}
+{"t":24253,"d":"\u001b[?25l\u001b[2A \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recomme\u001b[38;2;138;180;248mnded \u001b[38;2;154;160;166mchoices...\u001b[m\r\n\n\u001b[2C\u001b[?25h"}
+{"t":24285,"d":"\u001b[?25l\r\u001b[2A⣽  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recomm\u001b[38;2;138;180;248mended\u001b[38;2;154;160;166m \u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24397,"d":"\u001b[?25l\r\u001b[2A⣾  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing rec\u001b[38;2;138;180;248mommen\u001b[38;2;154;160;166mded\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24494,"d":"\u001b[?25l\r\u001b[2A⣷  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing r\u001b[38;2;138;180;248mecomm\u001b[38;2;154;160;166men\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24589,"d":"\u001b[?25l\r\u001b[2A⣯  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placin\u001b[38;2;138;180;248mg rec\u001b[38;2;154;160;166momm\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24686,"d":"\u001b[?25l\r\u001b[2A⣟  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates plac\u001b[38;2;138;180;248ming r\u001b[38;2;154;160;166mec\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24797,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates p\u001b[38;2;138;180;248mlacin\u001b[38;2;154;160;166mg r\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24893,"d":"\u001b[?25l\r\u001b[2A⢿  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates\u001b[38;2;138;180;248m plac\u001b[38;2;154;160;166min\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":24989,"d":"\u001b[?25l\r\u001b[2A⣻  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting manda\u001b[38;2;138;180;248mtes p\u001b[38;2;154;160;166mlac\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25086,"d":"\u001b[?25l\r\u001b[2A⣽  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting man\u001b[38;2;138;180;248mdates\u001b[38;2;154;160;166m p\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25213,"d":"\u001b[?25l\r\u001b[2A⣾  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting \u001b[38;2;138;180;248mmanda\u001b[38;2;154;160;166mtes\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25309,"d":"\u001b[?25l\r\u001b[2A⣷  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formattin\u001b[38;2;138;180;248mg man\u001b[38;2;154;160;166mdates placing recommended choi... 1s\u001b[m\r\n\n\u001b[2C\u001b[?25h"}
+{"t":25405,"d":"\u001b[?25l\r\u001b[2A⣯  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option format\u001b[38;2;138;180;248mting \u001b[38;2;154;160;166mman\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25501,"d":"\u001b[?25l\r\u001b[2A⣟  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option form\u001b[38;2;138;180;248mattin\u001b[38;2;154;160;166mg \u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25597,"d":"\u001b[?25l\r\u001b[2A⡿  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option f\u001b[38;2;138;180;248mormat\u001b[38;2;154;160;166mtin\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25693,"d":"\u001b[?25l\r\u001b[2A⢿  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Option\u001b[38;2;138;180;248m form\u001b[38;2;154;160;166mat\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25795,"d":"\u001b[?25l\r\u001b[2A⣻  \u001b[38;2;154;160;166mInitial plan requires generating a multi-select query using the interactive prompt utility. Opt\u001b[38;2;138;180;248mion f\u001b[38;2;154;160;166morm\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25855,"d":"\u001b[?25l\u001b[13;98H\u001b[38;2;138;180;248mtion \u001b[38;2;154;160;166mf\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25870,"d":"\u001b[?25l\u001b[13;97H\u001b[38;2;138;180;248mption\u001b[38;2;154;160;166m \u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25902,"d":"\u001b[?25l\r\u001b[4A\u001b[38;2;189;193;198m▸ Thought for 5s, 199 tokens\u001b[m\r\n\u001b[38;2;189;193;198m  Initial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\r\n⣽\n\n\u001b[C\u001b[?25h"}
+{"t":25918,"d":"\u001b[?25l\u001b[1;6H\u001b[38;2;158;195;69;48;2;134;198;78m▀\u001b[38;2;181;180;62;48;2;117;180;94m▀\u001b[38;2;226;153;61;48;2;204;149;77m▀\u001b[38;2;246;122;52;48;2;239;121;71m▀\u001b[38;2;248;106;53;48;2;225;102;82m▀\u001b[38;2;239;84;66;48;2;225;79;89m▀\u001b[m       \u001b[38;2;154;160;dev@example.com (Google AI Pro)\u001b[m\u001b[2;5H\u001b[38;2;124;194;81;48;2;128;198;84m▀\u001b[38;2;113;194;92;48;2;84;184;129m▀\u001b[38;2;92;169;143;48;2;64;151;222m▀\u001b[38;2;92;145;179;49m▀\u001b[38;2;131;115;176m▀\u001b[38;2;116;111;195;48;2;74;126;228m▀\u001b[38;2;153;93;168;48;2;112;110;206m▀\u001b[38;2;156;91;151;48;2;143;100;180m▀\u001b[m      \u001b[38;2;154;160;166mGemini 4 Neon (High)\u001b[m\u001b[K\r\n   \u001b[38;2;109;198;148m▄\u001b[38;2;97;195;125;48;2;98;186;213m▀\u001b[38;2;67;174;171;48;2;71;168;220m▀\u001b[m    \u001b[38;2;74;128;234;48;2;61;137;251m▀\u001b[38;2;108;115;216;48;2;74;129;240m▀\u001b[38;2;101;121;225;49m▄\u001b[m     \u001b[38;2;154;160;166m~/Documents/Uni/InTerm\u001b[m\u001b[K\r\n  \u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\u001b[K\r\n\u001b[K\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;138;180;248;1m> ask me a silly multi options question (for telemetry, no follow up)\u001b[m\r\n\u001b[K\n\u001b[38;2;189;193;198m▸ Thought for 5s, 199 tokens\u001b[m\u001b[K\r\n\u001b[38;2;189;193;198m  Initial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\r\n\u001b[K\n\u001b[38;2;253;214;99m●\u001b[m \u001b[38;2;253;214;99;1mAskQuestion\u001b[38;2;189;193;198;22m(Which absurd coworkers should we hire to supervise your next deployment?)\u001b[m\u001b[K\u001b[13;96H\u001b[38;2;138;180;248mOptio\u001b[38;2;154;160;166mn\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":25933,"d":"\u001b[?25l\u001b[2A \u001b[38;2;154;160;166mWorking.\u001b[38;2;138;180;248m..\u001b[m\u001b[K\u001b[15;3H\u001b[?25h"}
+{"t":25949,"d":"\u001b[?25l\u001b[0 q\u001b]7501;state=blocked:kind=question:app=antigravity:msg=V2hpY2ggYWJzdXJkIGNvd29ya2VycyBzaG91bGQgd2UgaGlyZSB0byBzdXBlcnZpc2UgeW91ciBuZXh0IGRlcGxveW1lbnQ/\u0007\u001b[H\u001b[38;2;189;193;198m  Initial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\r\n\u001b[K\n\u001b[38;2;253;214;99;1m?\u001b[m Which absurd coworkers should we hire to supervise your next deployment?\r\n\u001b[K\n\u001b[38;2;253;214;99;1mQuestion\u001b[m\u001b[6;61H\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[K\n\u001b[1mQuestion 1/1: Which absurd coworkers should we hire to supervise your next deployment?\u001b[K\u001b[m\r\n\u001b[K\n\u001b[38;2;138;180;248m> 1. [ ] (Recommended) A suspiciously confident duck wearing tiny sunglasses\u001b[K\u001b[m\r\n  2. [ ] Three raccoons in a trench coat pretending to be a senior architect\r\n  3. [ ] A sentient rubber duck that only responds in passive-aggressive haikus\u001b[K\r\n  4. [ ] An overly enthusiastic capybara holding a tiny clipboard\r\n  5. Write-in...\u001b[K\r\n\u001b[K\n  \u001b[38;2;138;180;248;1m↑/↓\u001b[38;2;154;160;166;22m Navigate · \u001b[38;2;138;180;248;1mspace\u001b[38;2;154;160;166;22m Toggle · \u001b[38;2;138;180;248;1menter\u001b[38;2;154;160;166;22m Submit · \u001b[38;2;138;180;248;1mesc\u001b[38;2;154;160;166;22m Skip\u001b[m\u001b[K"}
+{"t":39181,"d":"\u001b]11;?\u0007\u001b]11;?\u0007\u001b]11;?\u0007"}
+{"t":45137,"d":"\u001b[0 q\u001b]7501;state=working:app=antigravity\u0007\u001b[H    \u001b[38;2;124;194;81;48;2;128;198;84m▀\u001b[38;2;113;194;92;48;2;84;184;129m▀\u001b[38;2;92;169;143;48;2;64;151;222m▀\u001b[38;2;92;145;179;49m▀\u001b[38;2;131;115;176m▀\u001b[38;2;116;111;195;48;2;74;126;228m▀\u001b[38;2;153;93;168;48;2;112;110;206m▀\u001b[38;2;156;91;151;48;2;143;100;180m▀\u001b[m      \u001b[38;2;154;160;166mGemini 4 Neon (High)\u001b[m\u001b[K\r\n   \u001b[38;2;109;198;148m▄\u001b[38;2;97;195;125;48;2;98;186;213m▀\u001b[38;2;67;174;171;48;2;71;168;220m▀\u001b[m    \u001b[38;2;74;128;234;48;2;61;137;251m▀\u001b[38;2;108;115;216;48;2;74;129;240m▀\u001b[38;2;101;121;225;49m▄\u001b[m     \u001b[38;2;154;160;166m~/Documents/Uni/InTerm\u001b[m\r\n  \u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\u001b[K\r\n\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;138;180;248;1m> ask me a silly multi options question (for telemetry, no follow up)\u001b[m\u001b[K\r\n\n\u001b[38;2;189;193;198m▸ Thought for 5s, 199 tokens\u001b[m\u001b[K\r\n\u001b[38;2;189;193;198m  Initial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\r\n\u001b[K\n\u001b[38;2;253;214;99;1m?\u001b[m Which absurd coworkers should we hire to supervise your next deployment?\u001b[K\r\n⣷  \u001b[38;2;138;180;248mW\u001b[38;2;154;160;166morking...\u001b[m\u001b[K\r\n\u001b[38;2;154;160;166m└ Tip: Press esc to interrupt generation.\u001b[m\u001b[K\r\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;138;180;248m>\u001b[m\r\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\u001bM\u001b[2C\u001b[?25h"}
+{"t":45229,"d":"\u001b[?25l\r\u001b[3A⣯  \u001b[38;2;138;180;248mWo\u001b[m\n\n\n\b\b\b\u001b[?25h"}
+{"t":45326,"d":"\u001b[?25l\r\u001b[3A⣟  \u001b[38;2;138;180;248mWor\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":45437,"d":"\u001b[?25l\r\u001b[3A⡿  \u001b[38;2;138;180;248mWorki\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":45534,"d":"\u001b[?25l\r\u001b[3A⢿  \u001b[38;2;154;160;166mW\u001b[38;2;138;180;248morkin\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":45630,"d":"\u001b[?25l\r\u001b[3A⣻  \u001b[38;2;154;160;166mWo\u001b[38;2;138;180;248mrking\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":45725,"d":"\u001b[?25l\r\u001b[3A⣽  \u001b[38;2;154;160;166mWor\u001b[38;2;138;180;248mking.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":45837,"d":"\u001b[?25l\r\u001b[3A⣾  \u001b[38;2;154;160;166mWorki\u001b[38;2;138;180;248mng...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":45933,"d":"\u001b[?25l\r\u001b[3A⣷  \u001b[38;2;154;160;166mWorkin\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":46029,"d":"\u001b[?25l\r\u001b[3A⣯  \u001b[38;2;154;160;166mWorking\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":46141,"d":"\u001b[?25l\r\u001b[3A⣟  \u001b[38;2;154;160;166mWorking.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":46253,"d":"\u001b[?25l\r\u001b[3A⡿  \u001b[38;2;154;160;166mWorking...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":46349,"d":"\u001b[?25l\r\u001b[3A⢿ \n\n\n\u001b[?25h"}
+{"t":46445,"d":"\u001b[?25l\r\u001b[3A⣻ \n\n\n\u001b[?25h"}
+{"t":46541,"d":"\u001b[?25l\r\u001b[3A⣽ \n\n\n\u001b[?25h"}
+{"t":46654,"d":"\u001b[?25l\r\u001b[3A⣾ \n\n\n\u001b[?25h"}
+{"t":46749,"d":"\u001b[?25l\r\u001b[3A⣷ \n\n\n\u001b[?25h"}
+{"t":46845,"d":"\u001b[?25l\r\u001b[3A⣯  \u001b[38;2;138;180;248mW\u001b[m\n\n\n\b\b\u001b[?25h"}
+{"t":46941,"d":"\u001b[?25l\r\u001b[3A⣟  \u001b[38;2;138;180;248mWo\u001b[m\n\n\n\b\b\b\u001b[?25h"}
+{"t":47054,"d":"\u001b[?25l\r\u001b[3A⡿  \u001b[38;2;138;180;248mWork\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47149,"d":"\u001b[?25l\r\u001b[3A⢿  \u001b[38;2;138;180;248mGe\u001b[38;2;154;160;166mnerating...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47245,"d":"\u001b[?25l\r\u001b[3A⣻  \u001b[38;2;138;180;248mGen\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47342,"d":"\u001b[?25l\r\u001b[3A⣽  \u001b[38;2;138;180;248mGene\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47453,"d":"\u001b[?25l\r\u001b[3A⣾  \u001b[38;2;154;160;166mG\u001b[38;2;138;180;248menera\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47550,"d":"\u001b[?25l\r\u001b[3A⣷  \u001b[38;2;154;160;166mGe\u001b[38;2;138;180;248mnerat\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47645,"d":"\u001b[?25l\r\u001b[3A⣯  \u001b[38;2;154;160;166mGen\u001b[38;2;138;180;248merati\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47741,"d":"\u001b[?25l\r\u001b[3A⣟  \u001b[38;2;154;160;166mGene\u001b[38;2;138;180;248mratin\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47855,"d":"\u001b[?25l\r\u001b[3A⡿  \u001b[38;2;154;160;166mGenera\u001b[38;2;138;180;248mting.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":47949,"d":"\u001b[?25l\r\u001b[3A⢿  \u001b[38;2;154;160;166mGenerat\u001b[38;2;138;180;248ming..\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":48045,"d":"\u001b[?25l\r\u001b[3A⣻  \u001b[38;2;154;160;166mGenerati\u001b[38;2;138;180;248mng...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":48142,"d":"\u001b[?25l\u001b[12;12H\u001b[38;2;154;160;166mn\u001b[38;2;138;180;248mg\u001b[m\u001b[15;3H\u001b[?25h\u001b[?25l\r\u001b[3A⣽  \u001b[38;2;154;160;166mGenerating\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":48253,"d":"\u001b[?25l\r\u001b[3A⣾  \u001b[38;2;154;160;166mGenerating.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":48321,"d":"\u001b[?25l\u001b[14A\u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\u001b[K\r\n\u001b[K\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[38;2;138;180;248;1m> ask me a silly multi options question (for telemetry, no follow up)\u001b[m\r\n\u001b[K\n\u001b[38;2;189;193;198m▸ Thought for 5s, 199 tokens\u001b[m\u001b[K\r\n\u001b[38;2;189;193;198m  Initial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\r\n\u001b[K\n\u001b[38;2;253;214;99;1m?\u001b[m Which absurd coworkers should we hire to supervise your next deployment?\u001b[K\r\n\n  \u001b[38;2;232;234;237mGot it — telemetry logged, no foll                                                                                                                 \u001b[m\u001b[12;15H\u001b[38;2;154;160;166m.\u001b[38;2;138;180;248m.\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":48344,"d":"\u001b[?25l\u001b[11;37H\u001b[38;2;232;234;237mow-up needed!\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":48350,"d":"\u001b[?25l\u001b[14A \u001b[38;2;109;198;148m▄\u001b[38;2;97;195;125;48;2;98;186;213m▀\u001b[38;2;67;174;171;48;2;71;168;220m▀\u001b[m    \u001b[38;2;74;128;234;48;2;61;137;251m▀\u001b[38;2;108;115;216;48;2;74;129;240m▀\u001b[38;2;101;121;225;49m▄\u001b[m     \u001b[38;2;154;160;166m~/Documents/Uni/InTerm\u001b[m\r\n  \u001b[38;2;103;185;244m▄\u001b[38;2;107;199;163;48;2;100;182;246m▀\u001b[38;2;100;182;246;49m▀\u001b[m      \u001b[38;2;56;134;251m▀\u001b[38;2;72;129;244;48;2;56;131;249m▀\u001b[38;2;61;133;252;49m▄\u001b[m\r\n\u001b[K\n\u001b[38;2;60;64;67m────────────────────────────────────────────────────────────\u001b[m\u001b[K\r\n\u001b[38;2;138;180;248;1m> ask me a silly multi options question (for telemetry, no follow up)\u001b[m\r\n\u001b[K\n\u001b[38;2;189;193;198m▸ Thought for 5s, 199 tokens\u001b[m\u001b[K\r\n\u001b[38;2;189;193;198m  Initial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\r\n\u001b[K\n\u001b[38;2;253;214;99;1m?\u001b[m Which absurd coworkers should we hire to supervise your next deployment?\r\n\u001b[K\n  \u001b[38;2;232;234;237mGot it — telemetry logged, no follow-up needed!                                                                                                    \u001b[m\r\n⣷  \u001b[38;2;154;160;166mGenerating..\u001b[38;2;138;180;248m.\u001b[m\u001b[K\u001b[15;3H\u001b[?25h"}
+{"t":48365,"d":"\u001b[?25l\u001b]7501;state=done:app=antigravity:msg=R290IGl0IOKAlCB0ZWxlbWV0cnkgbG9nZ2VkLCBubyBmb2xsb3ctdXAgbmVlZGVkIQ==\u0007\r\u001b[2A\u001b[K\u001b[4B\u001b[38;2;154;160;166m? for shortcuts\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":49502,"d":"\u001b[?25l\u001b[7A\u001b[38;2;232;234;237;48;2;40;42;45mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":49518,"d":"\u001b[?25l\u001b[7A\u001b[38;2;189;193;198mInitial plan requires generating a multi-select query using the interactive prompt utility. Option formatting mandates placing recommended choices...\u001b[m\u001b[15;3H\u001b[?25h"}
+{"t":52096,"d":"\u001b[>4m\u001b[<1u\r\n\n\u001b[?1049l\u001b[?2004l\u001b[?1004l\u001b[?1004h\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[0 q"}

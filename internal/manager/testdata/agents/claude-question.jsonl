@@ -1,0 +1,117 @@
+{"t":0,"resize":[155,29]}
+{"t":78,"d":"\u001b[1t\u001b[c\u001b[?1004h\u001b[?9001h"}
+{"t":429,"d":"\u001b]777;INTERM_START\u0007"}
+{"t":446,"d":"\u001b[6n"}
+{"t":1246,"d":"\u001b]0;claude\u001b\\"}
+{"t":1742,"d":"\u001b7\u001b[r\u001b8\u001b[?25h"}
+{"t":1918,"d":"\u001b[?25l\u001b[?2004h\u001b[?2031h\u001b[?1004h\u001b[?9001l\u001b[?9001h\u001b]0;Claude Code\u001b\\"}
+{"t":1982,"d":"\u001b[91m ▐\u001b[40m▛███▛█\u001b[12G\u001b[39m\u001b[49m\u001b[1mClaude\u001b[19GCode\u001b[24G\u001b[22m\u001b[90mv2.1.334\u001b[39m\r\n\u001b[91m▝▜\u001b[40m█████\u001b[49m█▀\u001b[12G\u001b[90mOpus\u001b[17G5.5\u001b[21G·\u001b[23GClaude\u001b[30GPro\u001b[39m\r\n\u001b[91m ▝▝\u001b[7G▝▝\u001b[12G\u001b[90m~\\Documents\\Uni\\InTerm\u001b[39m\r\n\r\n\r\n\u001b[37m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n> \u001b[2mTry\u001b[7G\"refactor\u001b[17G<filepath>\"\u001b[22m\r\n\u001b[37m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[3G\u001b[33m⏵⏵\u001b[6Gauto\u001b[11Gmode\u001b[16Gon\u001b[136G\u001b[90m◐\u001b[138Gmedium\u001b[145G·\u001b[147G/effort\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":2238,"d":"\u001b]0;✳ Claude Code\u001b\\\u001b[?25l\u001b[2D\u001b[3B\r\u001b[17C\u001b[1A\u001b[90m (shift+tab to cycle) · ← for agents\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h\u001b[>0q\u001b[?u\u001b]7501;?\u0007\u001b[c"}
+{"t":2238,"in":"\u001b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\u001b\\"}
+{"t":2356,"resize":[152,17]}
+{"t":2366,"d":"\u001b]7501;state=idle:app=claude-code\u0007\u001b[1;1H"}
+{"t":2382,"d":"\u001b]0;Claude Code\u001b\\"}
+{"t":2395,"resize":[152,17]}
+{"t":2510,"d":"\u001b[?25l\u001b[2D\u001b[3B\u001b[H\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[H\u001b[91m ▐\u001b[40m▛███▛█\u001b[12G\u001b[39m\u001b[49m\u001b[1mClaude\u001b[19GCode\u001b[24G\u001b[22m\u001b[90mv2.1.334\u001b[39m\r\n\u001b[91m▝▜\u001b[40m█████\u001b[49m█▀\u001b[12G\u001b[90mOpus\u001b[17G5.5\u001b[21G·\u001b[23GClaude\u001b[30GPro\u001b[39m\r\n\u001b[91m ▝▝\u001b[7G▝▝\u001b[12G\u001b[90m~\\Documents\\Uni\\InTerm\u001b[39m\r\n\r\n\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n> \u001b[2mTry\u001b[7G\"refactor\u001b[17G<filepath>\"\u001b[22m\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[3G\u001b[33m⏵⏵\u001b[6Gauto\u001b[11Gmode\u001b[16Gon\u001b[90m (shift+tab\u001b[30Gto\u001b[33Gcycle)\u001b[40G·\u001b[42G←\u001b[44Gfor\u001b[48Gagents\u001b[133G◐\u001b[135Gmedium\u001b[142G·\u001b[144G/effort\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":3870,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[3C\u001b[4A \u001b[2mHistory 46/46\u001b[22m \r\u001b[2C\u001b[1Bask me a silly question (for\u001b[32Gtelemetry\u001b[42Gcaptures,\u001b[52Gno\u001b[55Gfollow-up)\r\u001b[38C\u001b[2B               \r\n\u001b[64C\u001b[3A\u001b[?25h"}
+{"t":5021,"d":"\u001b]7501;state=working:app=claude-code\u0007\u001b[?25l\u001b[64D\u001b[3B\r\u001b[4A\u001b[47m\u001b[90m> \u001b[30mask me a silly question (for telemetry captures, no follow-up)\u001b[39m                                                                                        \r\u001b[1B\u001b[49m\u001b[K\r\u001b[1B\u001b[91m✽\u001b[39m \u001b[91mHe\u001b[93mrdi\u001b[91mng… \u001b[39m\u001b[K\r\u001b[2C\u001b[1B\u001b[K\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[90m> \u001b[39m\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[3G\u001b[33m⏵⏵\u001b[6Gauto\u001b[11Gmode\u001b[16Gon\u001b[90m (shift+tab\u001b[30Gto\u001b[33Gcycle)\u001b[40G·\u001b[42Gesc\u001b[46Gto\u001b[49Ginterrupt\u001b[59G·\u001b[61G←\u001b[63Gfor\u001b[67Gagents\u001b[133G◐\u001b[135Gmedium\u001b[142G·\u001b[144G/effort\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":5070,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[4G\u001b[93me\u001b[7G\u001b[91mi\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":5278,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[3G\u001b[93mH\u001b[6G\u001b[91md\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":5518,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[5Gr\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":5566,"d":"\u001b]0;Silly question telemetry test\u001b\\"}
+{"t":5629,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m·\u001b[4Ge\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":5838,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[6A\u001b[91mH\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":6081,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":6302,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":6432,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":6526,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":6622,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✽\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":7086,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":7198,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":7422,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":7518,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":7662,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m·\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":8094,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":8190,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":8429,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":8558,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":8654,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✽\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9118,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9262,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[12G\u001b[90m(4s · thinking)\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9328,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9471,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[9C\u001b[6A\u001b[93m…\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9566,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9662,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m·\u001b[9G\u001b[93mg\u001b[18G\u001b[90m↓\u001b[39m \u001b[90m23 tokens · thinking)\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9758,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[19C\u001b[6A\u001b[90m31\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9886,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[7C\u001b[6A\u001b[93mn\u001b[13G\u001b[90m5\u001b[21G5\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":9998,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[20C\u001b[6A\u001b[90m6\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10126,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[7G\u001b[93mi\u001b[10G\u001b[91m…\u001b[21G\u001b[90m9\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10238,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[6G\u001b[93md\u001b[9G\u001b[91mg\u001b[20G\u001b[90m40\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10334,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[21G\u001b[90m2\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10510,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[4C\u001b[6A\u001b[93mr\u001b[8G\u001b[91mn\u001b[20G\u001b[90m67\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10574,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[20G\u001b[90m104 tokens · thinking)\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10670,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✽\u001b[4G\u001b[93me\u001b[7G\u001b[91mi\u001b[21G\u001b[90m29\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10798,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[20C\u001b[6A\u001b[90m54\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10895,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[6A\u001b[93mH\u001b[6G\u001b[91md\u001b[13G\u001b[90m6\u001b[21G79\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":10990,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[20C\u001b[6A\u001b[90m9\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":11134,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[5Gr\u001b[20G\u001b[90m237\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":11230,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[92C\u001b[1A\u001b[33mUpdate available · run \u001b[1mwinget upgrade Anthropic.ClaudeCode\u001b[22m\u001b[39m\r\n\u001b[133G\u001b[90m◐\u001b[135Gmedium\u001b[142G·\u001b[144G/effort\u001b[39m\r\n\u001b[2C\u001b[4A\u001b[?25h\u001b[?25l\u001b[2D\u001b[4B\r\u001b[7A\u001b[91m✶\u001b[4Ge\u001b[21G\u001b[90m55\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11262,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[34C\u001b[7A\u001b[90mought for 1s)\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11343,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[7A\u001b[91m*\u001b[21G\u001b[90m64\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11470,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[7A\u001b[91m✢\u001b[3GH\u001b[21G\u001b[90m71\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11582,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[20C\u001b[7A\u001b[90m90\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11678,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[7A\u001b[91m·\u001b[22G\u001b[90m9\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11806,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[19C\u001b[7A\u001b[90m305\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11902,"d":"\u001b[?25l\u001b[2D\u001b[4B\r\u001b[12C\u001b[7A\u001b[90m7\u001b[22G6\u001b[39m\r\n\n\n\n\n\n\n\u001b[2C\u001b[4A\u001b[?25h"}
+{"t":11952,"d":"\u001b[?25l\u001b[2D\u001b[4B\u001b[2K\u001b[G\u001b[1A\u001b[K\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":11966,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[57C\u001b[1A               \r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12014,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[21C\u001b[6A\u001b[90m9\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12142,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[21G\u001b[90m22\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12238,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[21G\u001b[90m31\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12365,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[22G\u001b[90m8\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12463,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[21G\u001b[90m40\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12558,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[21C\u001b[6A\u001b[90m2\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12686,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✽\u001b[21G\u001b[90m55\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12797,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[20C\u001b[6A\u001b[90m6\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":12974,"d":"\u001b]7501;state=blocked:app=claude-code:kind=question:msg=YW5zd2VyOiBJZiBJblRlcm0ncyBDb25QVFkgc2Vzc2lvbnMgd2VyZSBkdWNrcywgaG93IHdvdWxkIHRoZXkgd2FkZGxlPyAoU2luZ2xlIGZpbGUgwrcgVG90YWwgY2hhb3MgwrcgVHJhbnNsdWNlbnRseSDCtyBUaGV5IGRvbid0IHdhZGRsZSk=\u0007"}
+{"t":12990,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[7A\u001b[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\r\u001b[1B\u001b[44m\u001b[37m [ ] Silly Q \u001b[39m\u001b[49m\u001b[K\r\u001b[2B\u001b[30m\u001b[1mIf InTerm's ConPTY sessions were ducks, how would they waddle?\u001b[22m\u001b[39m\u001b[K\r\u001b[1B\u001b[K\r\u001b[1B\u001b[34m>\u001b[39m \u001b[90m1.\u001b[39m \u001b[34mSingle file\u001b[39m\u001b[K\r\u001b[2C\u001b[1B   \u001b[90mNeatly auto-stacked, one pill b\u001b[38Ghind the \u001b[48Gther, sen\u001b[58Ginel duck leading.\u001b[93G\u001b[39m\u001b[K\r\n\u001b[3G\u001b[90m2.\u001b[6G\u001b[39mTotal\u001b[12Gchaos\r\n\u001b[6G\u001b[90mEvery\u001b[12Gduck\u001b[17Gspawns\u001b[24Gat\u001b[27Gonce,\u001b[33G1500ms\u001b[40Gtimer\u001b[46Gfires,\u001b[53Gnobody\u001b[60Gknows\u001b[66Gwho's\u001b[72Gfirst.\u001b[39m\r\n\u001b[3G\u001b[90m3.\u001b[6G\u001b[39mTranslucently\r\n\u001b[6G\u001b[90mMica-backed\u001b[18Gducks,\u001b[25Gfaintly\u001b[33Gvisible,\u001b[42Ggliding\u001b[50Gwith\u001b[55GDwmExtendFrameIntoClientArea(-1).\u001b[39m\r\n\u001b[90m↓\u001b[3G4.\u001b[6G\u001b[39mThey\u001b[11Gdon't\u001b[17Gwaddle\r\n\u001b[6G\u001b[90mThey're\u001b[14Gattached\u001b[23Gto\u001b[26Ga\u001b[28Gjob\u001b[32Gobject\u001b[39Gand\u001b[43Grefuse\u001b[50Gto\u001b[53Gleave\u001b[59Gthe\u001b[63Gpond.\u001b[39m\r\n\u001b[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[3G6.\u001b[6GChat\u001b[11Gabout\u001b[17Gthis\r\n\r\n\u001b[90mEnter\u001b[7Gto\u001b[10Gselect\u001b[17G·\u001b[19G↑/↓\u001b[23Gto\u001b[26Gnavigate\u001b[35G·\u001b[37GEsc\u001b[41Gto\u001b[44Gcancel\u001b[39m\r\n\u001b[12A"}
+{"t":19821,"resize":[152,17]}
+{"t":19859,"resize":[152,17]}
+{"t":19872,"d":"\u001b(B\u000f\u001b[?2004h"}
+{"t":24974,"d":"\u001b(B\u000f\u001b[?2004h"}
+{"t":25072,"d":"\u001b]7501;state=working:app=claude-code\u0007"}
+{"t":25118,"d":"\u001b[12B\u001b[H\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[2K\u001b[1B\u001b[H\u001b[91m ▐\u001b[40m▛███▛█\u001b[12G\u001b[39m\u001b[49m\u001b[1mClaude\u001b[19GCode\u001b[24G\u001b[22m\u001b[90mv2.1.334\u001b[39m\r\n\u001b[91m▝▜\u001b[40m█████\u001b[49m█▀\u001b[12G\u001b[90mOpus\u001b[17G5.5\u001b[21G·\u001b[23GClaude\u001b[30GPro\u001b[39m\r\n\u001b[91m ▝▝\u001b[7G▝▝\u001b[12G\u001b[90m~\\Documents\\Uni\\InTerm\u001b[39m\r\n\r\n\r\n\u001b[47m\u001b[90m> \u001b[30mask me a silly question (for telemetry captures, no follow-up)\u001b[39m                                                                                        \u001b[49m\r\n\r\n\u001b[90m●\u001b[3G\u001b[39mAnswered\u001b[12GClaude's\u001b[21Gquestions:\r\n\u001b[90m \u001b[3G⎿\u001b[5G ·\u001b[8GIf\u001b[11GInTerm's\u001b[20GConPTY\u001b[27Gsessions\u001b[36Gwere\u001b[41Gducks,\u001b[48Ghow\u001b[52Gwould\u001b[58Gthey\u001b[63Gwaddle?\u001b[71G→\u001b[73GTotal\u001b[79Gchaos\u001b[39m\r\n\r\n\u001b[91m✽\u001b[3GHerding…\u001b[12G\u001b[90m(8s\u001b[16G·\u001b[18G↓\u001b[20G412\u001b[24Gtokens)\u001b[39m\r\n\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[90m> \u001b[39m\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[3G\u001b[33m⏵⏵\u001b[6Gauto\u001b[11Gmode\u001b[16Gon\u001b[90m (shift+tab\u001b[30Gto\u001b[33Gcycle)\u001b[40G·\u001b[42Gesc\u001b[46Gto\u001b[49Ginterrupt\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":25134,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\r\u001b[92C\u001b[5B\u001b[33mUpdate available · run \u001b[1mwinget upgrade Anthropic.ClaudeCode\u001b[22m\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":25230,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":25325,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":25454,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":25678,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m·\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":25902,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[6A\u001b[93mHerding…\u001b[13G\u001b[90m9\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26126,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26238,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26350,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26446,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26686,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✽\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26799,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[6A\u001b[91mHerding…\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":26893,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[12C\u001b[6A\u001b[90m10s · ↓\u001b[39m \u001b[90m412 tokens)\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":27118,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":27246,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":27358,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":27470,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":27694,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m·\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":27902,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[6A\u001b[93mHerding…\u001b[14G\u001b[90m1\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28030,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✢\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28255,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m*\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28366,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✶\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28462,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28702,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✽\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28814,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[6A\u001b[91mHerding…\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":28926,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[13C\u001b[6A\u001b[90m2\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":29054,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[91m✻\u001b[39m\r\n\n\n\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":29302,"d":"\u001b]7501;state=done:app=claude-code\u0007\u001b[?25l\u001b[2D\u001b[3B\r\u001b[6A\u001b[30m●\u001b[3G\u001b[39mTotal chaos it is. 🦆\u001b[K\r\u001b[2B\u001b[90m✻\u001b[39m \u001b[90mCogitated for 12s · done 15:36\u001b[39m\u001b[K\r\u001b[1B\u001b[K\r\u001b[2B> \u001b[K\r\n\u001b[37m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\n\u001b[3G\u001b[33m⏵⏵\u001b[6Gauto\u001b[11Gmode\u001b[16Gon\u001b[90m (shift+tab\u001b[30Gto\u001b[33Gcycle)\u001b[93G\u001b[33mUpdate\u001b[100Gavailable\u001b[110G·\u001b[112Grun\u001b[116G\u001b[1mwinget\u001b[123Gupgrade\u001b[131GAnthropic.ClaudeCode\u001b[22m\u001b[39m\r\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":33392,"d":"\u001b[?25l\u001b[2D\u001b[3B\r\u001b[2C\u001b[3A\u001b[2mask me another silly question\u001b[22m\r\n\n\n\u001b[2C\u001b[3A\u001b[?25h"}
+{"t":44211,"d":"\u001b(B\u000f\u001b[?2004h"}
+{"t":153618,"resize":[152,17]}
+{"t":153637,"resize":[152,17]}
+{"t":153647,"d":"\u001b(B\u000f\u001b[?2004h"}
+{"t":154768,"d":"\u001b[?1006l\u001b[?1003l\u001b[?1002l\u001b[?1000l"}

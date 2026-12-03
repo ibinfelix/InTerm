@@ -8,8 +8,6 @@ import (
 	"io"
 	"os"
 	"sync"
-
-	"github.com/UserExistsError/conpty"
 )
 
 // SessionOptions configures a new Windows ConPTY session.
@@ -29,7 +27,7 @@ type SessionOptions struct {
 // and Windows Job Object process-tree cleanup.
 type Session struct {
 	mu      sync.Mutex
-	cpty    *conpty.ConPty
+	cpty    *conPty
 	job     *JobGuard
 	batcher *Batcher
 	pid     int
@@ -40,10 +38,6 @@ type Session struct {
 
 // StartSession spawns a PowerShell command inside Windows ConPTY and begins batched streaming.
 func StartSession(opts SessionOptions) (*Session, error) {
-	if !conpty.IsConPtyAvailable() {
-		return nil, conpty.ErrConPtyUnsupported
-	}
-
 	cols := opts.Cols
 	if cols <= 0 {
 		cols = 120
@@ -73,19 +67,15 @@ func StartSession(opts SessionOptions) (*Session, error) {
 		cmdLine = BuildInteractiveCommandLine(shellPath, opts.Command)
 	}
 
-	cptyOpts := []conpty.ConPtyOption{
-		conpty.ConPtyDimensions(cols, rows),
-	}
-	if cwd != "" {
-		cptyOpts = append(cptyOpts, conpty.ConPtyWorkDir(cwd))
-	}
+	args := conPtyArgs{cols: cols, rows: rows, workDir: cwd}
 	if len(opts.Env) > 0 {
-		cptyOpts = append(cptyOpts, conpty.ConPtyEnv(opts.Env))
+		args.env = opts.Env
 	}
 
-	c, err := conpty.Start(cmdLine, cptyOpts...)
+	// Bundled Microsoft ConPTY when available, Windows built-in otherwise (DEV-008).
+	c, err := startConPty(activeConpty(), cmdLine, args)
 	if err != nil {
-		return nil, fmt.Errorf("conpty.Start: %w", err)
+		return nil, fmt.Errorf("conpty start: %w", err)
 	}
 
 	pid := c.Pid()

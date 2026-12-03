@@ -1,8 +1,132 @@
 # Changelog
 
-All notable changes to **InTerm** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and tagged against [`docs/SRS_Interm_v2.1.md`](./docs/SRS_Interm_v2.1.md).
+All notable changes to **InTerm** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and tagged against [`docs/SRS_Interm_v2.1.md`](./docs/SRS_Interm_v2.1.md) and [`docs/DEVIATIONS.md`](./docs/DEVIATIONS.md).
+
+**Versioning (from v1.1 onward):** [SemVer](https://semver.org/). Minor releases add FRs (`FR-18+`), patch releases contain fix stages only. Every release is git-tagged `vX.Y.Z`. IDs continue globally: Milestones `M6+` (one per minor release), `Sprint 9+`, Fix Stages `FS7+`, Deviations `DEV-008+`, Backlog `BL-001+`. Entry tag order is `[Milestone|FS][Sprint][FR/DEV/BL]`, e.g. `- [M6][S9][FR-18] …`. `[Unreleased]` holds only verified, untagged work. On release it is renamed to `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
+
+> Target release: **1.1.0** (FS6 carried over from the 1.0 cycle).
+
+### Milestone 6 — Sprint 10: AI Agent Attention Signals
+#### Added
+- [M6][S10][BL-005][FR-6] Added a debug-only raw PTY recorder for building agent-detection fixtures. When `INTERM_CAPTURE_DIR` is set, every process's raw ConPTY chunks are appended, unfiltered and with millisecond timestamps, to `<dir>/<time>_<id>_<label>.jsonl`. When unset, it's fully disabled (`internal/manager/capture.go`, hooked into `handleChunk`/`handleExit` in `internal/manager/manager.go`). Tests in `internal/manager/capture_test.go`. Added `scripts/dev.ps1 capture` and the task `InTerm: Capture Dev (record pill output)`, which records into `build\bin\captures\`. Recordings also log terminal size (`resize`), bytes InTerm writes back (`in`), and the length (never the content) of user input (`key`).
+- [M6][S10][BL-005][FR-6][DEV-008] Added OSC 7501 Program Status support for agent CLIs. InTerm answers the `OSC 7501 ; ?` probe and turns `state=blocked` reports into `AWAITING_DECISION`, with reasons like "Claude Code needs permission: …". Any other state clears it. A byte-level scanner that survives chunk boundaries also recognizes standalone `BEL`, `OSC 9` (excluding `9;4` progress) and `OSC 777;notify` for other tools (`internal/manager/programstatus.go`, `applyTermSignals` in `manager.go`). Pills get `AGY_CLI_OSC7501=on` unless the user set it. Tests: `programstatus_test.go` and `attention_test.go`.
+- [M6][S10][FR-6][DEV-008] Bundled Microsoft ConPTY `1.25.261109001` (`conpty.dll` + `OpenConsole.exe`, MIT, signed) embedded in the exe and unpacked to `%LOCALAPPDATA%\InTerm\conpty\<version>\`, falling back to the Windows built-in ConPTY (`INTERM_CONPTY=inbox` forces it). The built-in ConPTY drops OSC replies, so agents never received InTerm's answer. Replaced `github.com/UserExistsError/conpty` with an adapted in-house host (`internal/pty/conpty_windows.go`, `conpty_dist.go`, `conptydist/README.md`). `TestBundledConptyPassesOSCReplies` passes on the bundled ConPTY and fails on the built-in one. `.gitignore` now allows the two vendored binaries.
+- [M6][S10][BL-005][FR-6][FR-17] Added the amber blink for pills awaiting a decision (border, tint and status dot; static amber under reduced motion), replacing the soft ring pulse (`frontend/styles/glass.css`). Added the taskbar flash (`FlashWindowEx` `FLASHW_TRAY|FLASHW_TIMERNOFG`, skipped while InTerm is focused, stopped once no pill waits) in `taskbar_windows.go` / `main.go`, with the setting `flashTaskbarOnAttention` (default on, Options → "Flash Taskbar on Attention"; `types.go`, `api.ts`, `optionsMenu.ts`, `main.ts`).
+
+#### Changed
+- [M6][S10][FR-6] `AWAITING_DECISION` raised by patterns or signals now clears on any keystroke (not only Enter) and on new non-prompt output. Pills reporting OSC 7501 follow the agent's own state instead, and pattern heuristics are off for them (DEV-008).
+- [M6][S10][FR-17] `settings.json` now loads on top of the defaults, so keys missing from an older file keep their default values (`restoreSettings` in `manager.go`).
+- [M6][S10][FR-6][DEV-008] OSC 7501 `blocked` raises attention only once it has lasted 400 ms (`kind=auth`: 3 s, which absorbs Antigravity 1.5's sign-in blip at every startup). An agent that is already blocked when its pill reaches the stack blinks immediately. A terminal bell within 1 s of input to the same pill is ignored as a reaction to a keystroke (e.g. `less` at end of file); OSC 9/777 always count. Attention timers run on a schedulable clock (`Manager.after`/`now`).
+
+#### Fixed
+- [M6][S10] Manager tests no longer depend on the developer's `%APPDATA%\InTerm\settings.json` (attention tests use defaults), and no longer write recordings when the suite runs inside a capturing InTerm (`main_test.go` clears `INTERM_CAPTURE_DIR`).
+
+#### Verified
+- [M6][S10][FR-6] Exit gate passed on 2026-12-03. Replay tests over 10 real recordings (`internal/manager/testdata/agents/`, personal data scrubbed, see its README): Claude Code and Antigravity each produce exactly one attention period per question, then clear, with one taskbar flash. `npm run dev` (Vite), `go test` (pass and failure), `dir`, `git pull`, the `git log` pager and the `node` REPL produce none (`fixtures_test.go`). Developer manual checks 1–6 passed: blink, taskbar flash, `Ctrl+Shift+D`, no false positives, the flash setting, and the DEV-008 regression pass of main pane, pager, instant-stack, kill/restart and exit confirmation on the bundled ConPTY. `go test -race ./internal/...` 64/64 (3 consecutive runs), `npm run build` clean, release `.exe` builds.
+
+#### Fixed
+- [M6][S10][BL-008] Fixed dev tasks run from inside `InTerm.dev.exe` (its own Tasks popover) closing the window without rebuilding. The stop step killed the dev window, whose job object (FR-9) also killed the running script. `scripts/dev.ps1` now detects when it's running under `InTerm.dev.exe` and hands `build`/`run`/`capture` to a detached helper created through WMI (outside the job), logging to `build\bin\dev-handoff.log`. `hot` refuses with a clear message. Verified with a simulated dev host: the helper rebuilt and relaunched in about 4 s.
+
+### Milestone 6 — Sprint 9: Dev Loop & App Identity
+#### Added
+- [M6][S9][BL-008] Added the dev build-and-relaunch loop: `scripts/dev.ps1` (`stop` / `build` / `run` / `hot`) and the `.vscode/tasks.json` tasks `InTerm: Stop Dev`, `InTerm: Build Dev` (default build task), `InTerm: Run Dev` and `InTerm: Dev (Hot UI)`. They only ever stop or replace `build\bin\InTerm.dev.exe`, never a running `InTerm.exe`. Hot mode starts Vite, waits for it over HTTP (Vite binds IPv6 `::1`), launches the dev exe with `FRONTEND_DEVSERVER_URL`, and frees port 5173 on exit. Documented in `AGENTS.md` §4.
+- [M6][S9][BL-004] Added the InTerm app icon (`❯_` prompt on a dark glass tile): `build/appicon.svg` source, `build/appicon.png` (1024²), multi-size `build/windows/icon.ico` (16–256), and the embedded Windows resource `rsrc_windows_amd64.syso` (generated with `wails3 generate syso` and a deliberately minimal `build/windows/InTerm.exe.manifest`). The PNG is also embedded as the `application.Options.Icon` fallback in `main.go`. Verified that the exe icon and the live window icon (`WM_GETICON`) both show the logo.
+- [M6][S9][BL-008] Added `launch` mode to `scripts/dev.ps1` and the tasks `InTerm: Launch Dev` and `InTerm: Restart Dev (Stop > Build > Launch)`, which run Stop → Build → Launch in `sequence` (`.vscode/tasks.json`).
+
+#### Fixed
+- [M6][S9][BL-004] Fixed blurry text and controls introduced by the embedded manifest. A manifest without DPI entries made Wails skip its runtime DPI setup, so the window ran DPI-unaware (96 DPI, bitmap-stretched at 125%). `build/windows/InTerm.exe.manifest` now declares `permonitorv2,permonitor`, the same per-monitor V2 mode v1.0 got at runtime (verified 120 DPI, per-monitor). Added as `AGENTS.md` guardrail 5.
+- [M6][S9][BL-008] Fixed `InTerm: Dev (Hot UI)` showing a WebView2 error page. Dev builds load `http://wails.localhost:5173`, which WebView2 resolves to IPv4 `127.0.0.1`, while Vite listened only on IPv6 `::1`. Pinned Vite to `127.0.0.1` (`frontend/vite.config.ts`) and updated `scripts/dev.ps1` and the manual hot-reload steps in `AGENTS.md`.
+
+#### Verified
+- [M6][S9] Exit gate passed with the developer's manual checks: window/taskbar icon, sharp text at 125% scaling, translucency, `Dev (Hot UI)` live CSS reload, and `Restart Dev` sequence. Also verified `go vet ./...` and `go test -race -count=1 ./internal/...` (all packages PASS), plus dev-loop `stop`/`build`/`run`/`hot` runs with a stable `InTerm.exe` left untouched.
+
+### Docs — v1.x Release Governance
+#### Added
+- [Docs] Established the v1.x release lifecycle: SemVer releases, global IDs (`M6+`, `Sprint 9+`, `FS7+`, `FR-18+`, `DEV-008+`, `BL-001+`), a Backlog → SRS revision → Sprint feature intake pipeline, and a per-release regression/migration gate (`AGENTS.md`, `docs/SPRINTS.md`, new `docs/BACKLOG.md`). Archived the v1.0 sprint plan to `docs/archive/SPRINTS_v1.0.md` and tagged `v1.0.0` → `79564d6`.
+
+- [M6][Docs][FR-18]–[FR-22] Approved **SRS v2.2** (`docs/SRS_Interm_v2.2.md`) for v1.1. It adds `FR-18`–`FR-22`, revises `FR-6`, `FR-7`, `FR-10`, `FR-11`, `FR-17`, §2, §3, §6 and §7, and adds Milestone 6. Planned `BL-001`–`BL-008` into Sprints 9–14 (`docs/BACKLOG.md`, `docs/SPRINTS.md`).
+
+#### Changed
+- [M6][Docs] Marked `DEV-002`/`003`/`004` as superseded by `FR-18`/`19`/`20` (`docs/DEVIATIONS.md`).
+- [Docs] Added a `Status` field and an entry template to `docs/DEVIATIONS.md`, and restricted `DEV-xxx` to genuine SRS divergences. `DEV-002`/`003`/`004` are marked for promotion to FRs in SRS v2.2.
+
+### Fix Stage FS6 — Tokyo Night Light, Responsive Strip, Detached Cleanup & Main Scrollback
+#### Changed
+- [FS6][DEV-004][FR-17] Restyled Light Mode to a muted, high-contrast **Tokyo Night Light (Tokyo Night Day)** palette (`#343b58` ink, `#2e7de9`/`#387068`/`#8f5e15`/`#c64343`/`#7847bd` ANSI & accents) and lowered Light Mode translucency to match Dark Mode (Acrylic `0.14`, Mica `0.06`, `--glass-fill` `0.42`, `--dock-tint` `0.50`) in `frontend/styles/glass.css`, `frontend/src/terminalPool.ts`, and `frontend/src/optionsMenu.ts`.
+
+#### Fixed
+- [FS6][FR-15][FR-16] Prevented narrow-window overlap of `Explorer`, `Code`, `×`/`⋯`, and `Workspaces` buttons via flexible `.workspace-left` truncation, `flex-shrink: 0` right controls, and responsive breakpoints (`≤1080px` icon-only `Code`/`Explorer`, `≤920px` compact `Workspaces` + hidden dock hint) in `frontend/styles/glass.css`.
+- [FS6][DEV-007][FR-3] Tagged foreground `"main"` `pty:output` chunks (including the `❯ <cmd>` echo) with `sourceId` and timer-promoted `process:added` events with `promotedFromMain: true` so commands promoted to their own Top Bar pill roll back and clear their warmup output from the main terminal without losing earlier history (`internal/manager/types.go`, `internal/manager/manager.go`, `frontend/src/api.ts`, `frontend/src/main.ts`).
+- [FS6][DEV-007][FR-2] Restored full main-terminal scrollback history (`10,000` lines + `Shift+PageUp`/`Shift+PageDown` scrolling from anywhere) by buffering/discarding pre-`StartSentinel` Windows ConPTY screen-clear bootstrap noise and sanitizing non-interactive ConPTY display erases & absolute cursor jumps via `sanitizeMainPaneChunk` (`internal/manager/manager.go`, `internal/manager/manager_test.go`, `frontend/src/main.ts`).
+- [FS6] Verified Vite/TypeScript build, `go test -v -race -count=1 ./internal/...` (38/38 tests PASS), and standalone `build/bin/InTerm.exe` (13.35 MB).
+
+---
+
+## [1.0.0] - 2026-12-02
+
+### Fix Stage FS5 — TUI Escape Passthrough, Help Wordbank & Glass Polish
+#### Added
+- [FS5][DEV-005][FR-3] Expanded `isInlineOnlyCommand` with a universal help/read-only wordbank (`man`, `help`, `get-help`, `less`, `more`, `rg`, `grep`, `--help`, `-h`, `-?`, `/?`) paired with automatic `mainTerm` keyboard focus handoff (`pty:fg_started` / `pty:command_done`) so interactive pagers accept navigation keys (`Up`/`Down`/`Space`/`Enter`/`q`/`Ctrl+C`) directly and return focus to the dock on exit (`internal/manager/manager.go`, `frontend/src/main.ts`, `frontend/src/commandDock.ts`).
+- [FS5][FR-16] Added cascading close animation downward into the `Workspaces` button for floating workspace bubbles (`frontend/src/workspaceBar.ts`, `frontend/styles/glass.css`).
+
+#### Changed
+- [FS5][FR-17] Enhanced Liquid Glass specular borders and highlights across process pills, Menu, and frameless window controls (`frontend/styles/glass.css`).
+
+#### Fixed
+- [FS5][DEV-005][FR-5] Passed plain `Esc` straight through to focused pill terminals so interactive CLI/AI agent TUIs (e.g., Claude Code `/usage` and `/context`, `vim`, `less`) handle `Esc` natively without closing the pill; bound `Shift+Esc` to hide the drawer (`frontend/src/main.ts`, `frontend/index.html`).
+- [FS5][FR-2][FR-5] Focusing or submitting a foreground command from the main Command Dock now hides any open or maximized pill drawer (`frontend/src/main.ts`, `frontend/src/commandDock.ts`).
+- [FS5][FR-14] Prevented the workspace directory and Git status strip from overlapping main terminal output (`frontend/styles/glass.css`).
+
+### Fix Stage FS4 — Light Mode, Maximizable/Resizable Drawer & Strict Task Dependencies
+#### Added
+- [FS4][DEV-004][FR-17] Added Light/Dark theme switching persisted to `settings.json` (`theme` field), synced with Windows DWM `DWMWA_USE_IMMERSIVE_DARK_MODE` (`backdrop_windows.go`) and dynamic Light/Dark `xterm.js` ANSI themes (`internal/manager/types.go`, `frontend/src/terminalPool.ts`, `frontend/src/optionsMenu.ts`, `frontend/styles/glass.css`).
+- [FS4][DEV-004][FR-5] Added `⤢ Maximize` / `⤡ Minimize` drawer toggle (expanding a pill terminal to 100% of the main viewport) and a bottom-edge drag resize handle (`22%`–`96%` height) in `frontend/src/drawer.ts`, `frontend/index.html`, and `frontend/styles/glass.css`.
+
+#### Fixed
+- [FS4][FR-13] Replaced wave-only prerequisite launching with per-dependency `TaskDAG` barriers waiting on clean exit or background readiness cues (listening port / ready log signals) so dependent tasks never race prerequisite services (`internal/manager/workspace_ops.go`, `internal/manager/workspace_ops_test.go`).
+- [FS4][FR-3] Prevented opening a pill drawer (and resulting ConPTY resize repaints) from falsely promoting pills to the front of `ProcessStack` via `suppressPromoteUntil` and genuine `newLinesAppended` checks (`internal/manager/manager.go`).
+- [FS4][FR-16] Removed drop shadows from floating Workspaces bubbles (`frontend/styles/glass.css`).
+
+### Fix Stage FS3 — Native Windows 11 Translucency, Right-Click Close, Drag Reorder & Activity Promote
+#### Added
+- [FS3][DEV-003][FR-3][FR-5] Added `ProcessStack.MoveRelative` ($O(1)$ doubly-linked-list relinking) and `HeadID` (`internal/dsa/process_stack.go`, `internal/dsa/process_stack_test.go`), right-click pill kill/dismiss, HTML5 drag-and-drop pill reordering (`Manager.ReorderProcess`), and debounced output-activity auto-promotion (`promoteOnActivity` + `"process:reordered"` glow) in `internal/manager/manager.go` and `frontend/src/topBar.ts`.
+
+#### Fixed
+- [FS3][FR-17] Fixed Windows 11 Acrylic/Mica translucency on Wails v3 `WS_EX_NOREDIRECTIONBITMAP` DirectComposition windows using `DwmExtendFrameIntoClientArea(-1)`, `DWMWA_SYSTEMBACKDROP_TYPE`, `DisableFramelessWindowDecorations: true`, and `uxtheme.dll!SetWindowThemeAttribute(WTA_NONCLIENT)` while keeping `WS_SYSMENU` intact (`backdrop_windows.go`, `main.go`).
+- [FS3] Isolated test `wsStore` and `historyStore` to `t.TempDir()` in `internal/manager/manager_test.go` and `internal/manager/scanner_test.go` so automated tests never mutate `%APPDATA%\InTerm\settings.json`.
+
+### Fix Stage FS2 — Parallel VS Code Tasks, Top-Bar Menu & Unified Glass Color
+#### Changed
+- [FS2][DEV-006][FR-11][FR-17] Moved the **Menu** button into the Top Bar (replacing the standalone `DSA` button) and placed the **Live DSA Inspector** launcher inside Menu (`frontend/index.html`, `frontend/src/optionsMenu.ts`).
+- [FS2][FR-16] Unified the floating Workspaces menu color with the rest of the Liquid Glass UI (`frontend/styles/glass.css`).
+
+#### Fixed
+- [FS2][FR-13][FR-7] Fixed composite parallel `.vscode/tasks.json` tasks (`dependsOrder` defaulting to `"parallel"` per VS Code specification) so parallel child tasks launch into separate Top Bar pills instead of running inline on the main pane, and keyed `CollisionGuard` by task label so distinct tasks never false-collide (`internal/workspace/tasks.go`, `internal/manager/workspace_ops.go`, `internal/manager/manager.go`, `internal/manager/workspace_ops_test.go`).
+
+### Fix Stage FS1 — Output Copy, `@` Output Tagging, Path Autofill & Floating Workspaces
+#### Added
+- [FS1][DEV-002][FR-2][FR-8] Added terminal text selection copy/paste (`Ctrl+C` with selection, `Ctrl+Shift+C`, right-click copy, `Ctrl+Shift+V`), `@` output tagging (`@main`, `@1..N` inserting the last ANSI-stripped `RingBuffer` output into the prompt), and filesystem path autocompletion (`cd`, `dir`, `tree`, executable paths) in `internal/manager/paths.go`, `internal/manager/paths_test.go`, `internal/manager/manager.go`, `frontend/src/commandDock.ts`, `frontend/src/terminalPool.ts`, and `frontend/src/main.ts`.
+- [FS1][DEV-002][FR-16] Separated Saved Workspaces into a collapsible floating bubbles stack above the workspace strip (`frontend/src/workspaceBar.ts`, `frontend/index.html`, `frontend/styles/glass.css`).
+
+#### Changed
+- [FS1][FR-3][FR-5] Made clicking an active Top Bar pill toggle its drawer closed (`frontend/src/main.ts`); enlarged Top Bar (`64px`), pills (`42px`), and the Blended Pinned Command Dock (`frontend/styles/glass.css`).
+
+#### Fixed
+- [FS1][FR-2][FR-3] Eliminated faint native Windows caption buttons bleeding behind custom frameless controls (`backdrop_windows.go`, `main.go`) and stopped auto-stacked commands from scrolling the main viewport downward (`internal/manager/manager.go`, `frontend/src/main.ts`).
+
+### Fix Stage FS0 — Post-M5 Stabilization, Hotkeys & Ergonomics
+#### Added
+- [FS0][FR-3] Added invisible post-boot `StartSentinel` (`\x1b]777;INTERM_START\x07`) in `internal/pty/shell.go` and `isInlineOnlyCommand` in `internal/manager/manager.go` so PowerShell cold-start latency and fast listing commands (`dir`, `tree`, `git branch`) never falsely spawn pills.
+- [FS0][FR-13][FR-15] Added `Tasks (N)` popover listing all detected `.vscode/tasks.json` tasks and replaced plain `code .` / `explorer .` labels with iconized quick-action buttons (`frontend/src/workspaceBar.ts`, `frontend/styles/glass.css`).
+- [FS0][DEV-001] Promoted universal `Ctrl`-based primary shortcuts (`Ctrl+1..9`, `Ctrl+W`/`Ctrl+Shift+X`, `Ctrl+Shift+R`, `Ctrl+Shift+D`, `Ctrl+,`) while keeping all original `Alt+` shortcuts and `Ctrl+Shift+W` as aliases (`frontend/src/main.ts`, `frontend/src/topBar.ts`, `frontend/src/optionsMenu.ts`).
+
+#### Fixed
+- [FS0][FR-11] Converted Live DSA Inspector and Top Bar updates to in-place DOM patching with one-shot `.pill-entering`/`.modal-entering` classes so 500ms polling never blocks clicks or re-triggers animations on unrelated clicks (`frontend/src/statsModal.ts`, `frontend/src/topBar.ts`, `frontend/styles/glass.css`).
+- [FS0] Hidden default Windows scrollbars and enlarged toolbar controls and the Command Dock (`frontend/styles/glass.css`).
+
+---
 
 ### Milestone 5 — Workspace Intelligence, VS Code Tasks, Bookmarks & Options Menu
 #### Added

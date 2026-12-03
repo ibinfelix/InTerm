@@ -3,6 +3,9 @@
 *.dll
 *.so
 *.dylib
+# ...except the vendored Microsoft ConPTY embedded into InTerm.exe (DEV-008)
+!internal/pty/conptydist/conpty.dll
+!internal/pty/conptydist/OpenConsole.exe
 *.test
 *.out
 /build/bin/
@@ -25,6 +28,3 @@ Thumbs.db
 *.swp
 *.swo
 *.log
-
-# Documents
-docs/

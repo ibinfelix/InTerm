@@ -140,7 +140,7 @@ export class OptionsMenu {
                 <div style="font-size:11px; color:var(--text-muted);">Switch between bright Light Mode and Dark Mode</div>
               </div>
               <select id="opt-theme" class="opt-select">
-                <option value="light">Light (Bright Glass)</option>
+                <option value="light">Light (Tokyo Night Light)</option>
                 <option value="dark">Dark</option>
               </select>
             </div>
@@ -154,6 +154,17 @@ export class OptionsMenu {
                 <option value="acrylic">Acrylic</option>
                 <option value="mica">Mica</option>
                 <option value="solid">Solid Dark</option>
+              </select>
+            </div>
+
+            <div class="opt-row">
+              <div>
+                <div>Flash Taskbar on Attention</div>
+                <div style="font-size:11px; color:var(--text-muted);">Flash the taskbar button when a pill is waiting for you and InTerm isn't focused</div>
+              </div>
+              <select id="opt-flash-taskbar" class="opt-select">
+                <option value="on">On (Default)</option>
+                <option value="off">Off</option>
               </select>
             </div>
 
@@ -259,6 +270,10 @@ export class OptionsMenu {
     (document.getElementById("opt-backdrop") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       const val = (e.target as HTMLSelectElement).value as Settings["windowBackdrop"];
       void saveNext({ windowBackdrop: val });
+    });
+
+    (document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      void saveNext({ flashTaskbarOnAttention: (e.target as HTMLSelectElement).value === "on" });
     });
 
     const addKeyword = () => {
@@ -385,6 +400,9 @@ export class OptionsMenu {
 
     const backdropSel = document.getElementById("opt-backdrop") as HTMLSelectElement | null;
     if (backdropSel) backdropSel.value = this.settings.windowBackdrop;
+
+    const flashSel = document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null;
+    if (flashSel) flashSel.value = this.settings.flashTaskbarOnAttention === false ? "off" : "on";
 
     const tagsEl = document.getElementById("opt-keywords-tags");
     if (!tagsEl) return;

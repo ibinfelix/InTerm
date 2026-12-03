@@ -1,0 +1,9 @@
+{"t":0,"resize":[155,29]}
+{"t":76,"d":"\u001b[1t\u001b[c\u001b[?1004h\u001b[?9001h"}
+{"t":396,"d":"\u001b]777;INTERM_START\u0007"}
+{"t":412,"d":"\u001b[6n"}
+{"t":428,"d":"\u001b[29;1H"}
+{"t":1180,"d":"From https://github.com/developer/InTerm\r\n * branch            main       -> FETCH_HEAD\r\n"}
+{"t":1278,"d":"Already up to date.\r\n"}
+{"t":1308,"d":"\u001b]0;C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.0.0_x64__8wekyb3d8bbwe\\pwsh.exe\u001b\\"}
+{"t":1324,"d":"\u001b[?1004l\u001b[?9001l"}

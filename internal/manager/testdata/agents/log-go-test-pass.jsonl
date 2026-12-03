@@ -1,0 +1,11 @@
+{"t":0,"resize":[155,29]}
+{"t":62,"d":"\u001b[1t\u001b[c\u001b[?1004h\u001b[?9001h"}
+{"t":382,"d":"\u001b]777;INTERM_START\u0007"}
+{"t":397,"d":"\u001b[6n"}
+{"t":414,"d":"\u001b[26;1H"}
+{"t":3805,"d":"ok  \tinterm/internal/dsa\t1.496s\r\n"}
+{"t":6905,"resize":[152,17]}
+{"t":6923,"resize":[152,17]}
+{"t":10621,"d":"ok  \tinterm/internal/manager\t6.463s\r\nok  \tinterm/internal/pty\t3.989s\r\nok  \tinterm/internal/workspace\t1.206s\r\n"}
+{"t":10654,"d":"\u001b]0;C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.0.0_x64__8wekyb3d8bbwe\\pwsh.exe\u001b\\"}
+{"t":10679,"d":"\u001b[?1004l\u001b[?9001l"}

@@ -2,10 +2,13 @@ package manager
 
 import (
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"interm/internal/dsa"
+	"interm/internal/pty"
 	"interm/internal/workspace"
 )
 
@@ -113,6 +116,9 @@ func TestAutoStackGraceTimerAndProcessKill(t *testing.T) {
 	if mgr.ProcessStack.Len() != 1 || mgr.ProcessStack.RunningCount() != 1 {
 		t.Fatalf("expected 1 running stacked process, got len=%d running=%d", mgr.ProcessStack.Len(), mgr.ProcessStack.RunningCount())
 	}
+	if !stacked.PromotedFromMain {
+		t.Fatal("expected timer-promoted process to report PromotedFromMain=true so main pane clears its warmup output")
+	}
 
 	// Kill running process cleanly via FR-5/FR-9
 	if !mgr.KillOrDismissProcess(stacked.Process.ID) {
@@ -161,5 +167,81 @@ func TestManualCtrlEnterStackAndRestart(t *testing.T) {
 	mgr.KillOrDismissProcess(restarted.ProcessID)
 	if mgr.ProcessStack.Len() != 0 {
 		t.Fatalf("expected 0 processes after cleanup, got %d", mgr.ProcessStack.Len())
+	}
+}
+
+func TestSanitizeMainPaneChunkPreservesScrollbackAndColors(t *testing.T) {
+	lastRow := 1
+
+	// Screen clears, title OSC, cursor flicker, and row-1 home should be stripped while SGR colors survive
+	raw := "\x1b[2J\x1b[3J\x1b]0;pwsh.exe\x07\x1b[?25l\x1b[1;1H\x1b[32mLINE1\x1b[0m\x1b[2;1HLINE2\x1b[3;1HLINE3\x1b[1;1Hoverwrite-attempt\x1b[?25h"
+	got := sanitizeMainPaneChunk(raw, &lastRow)
+
+	if strings.Contains(got, "\x1b[2J") || strings.Contains(got, "\x1b[3J") || strings.Contains(got, "\x1b[1;1H") {
+		t.Fatalf("expected screen-clear / cursor-home sequences stripped, got %q", got)
+	}
+	if !strings.Contains(got, "\x1b[32mLINE1\x1b[0m") {
+		t.Fatalf("expected SGR ANSI colors preserved, got %q", got)
+	}
+	if !strings.Contains(got, "\r\nLINE2\r\nLINE3") {
+		t.Fatalf("expected ConPTY row jumps converted to newlines, got %q", got)
+	}
+	if lastRow != 3 {
+		t.Fatalf("expected lastRow=3, got %d", lastRow)
+	}
+}
+
+func TestPreSentinelConPTYNoiseDiscardedAndSourceTagged(t *testing.T) {
+	var mu sync.Mutex
+	var outputs []OutputPayload
+
+	mgr, err := NewManager("", func(eventName string, data any) {
+		if eventName == "pty:output" {
+			if p, ok := data.(OutputPayload); ok {
+				mu.Lock()
+				outputs = append(outputs, p)
+				mu.Unlock()
+			}
+		}
+	})
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+	mgr.wsStore = workspace.NewStore(t.TempDir())
+	mgr.historyStore = NewHistoryStore(filepath.Join(t.TempDir(), "history.json"))
+	defer mgr.Shutdown()
+
+	mp := &managedProc{
+		id:            "proc-test-1",
+		command:       "dir",
+		label:         "dir",
+		cwd:           mgr.cwd,
+		wsTag:         "test",
+		ring:          dsa.NewRingBuffer(128),
+		inlineOnly:    true,
+		lastConPTYRow: 1,
+	}
+
+	// Simulate ConPTY initial screen wipe arriving BEFORE StartSentinel
+	mgr.handleChunk(mp, []byte("\x1b[?9001h\x1b[2J\x1b[m\x1b[H"))
+	mu.Lock()
+	if len(outputs) != 0 {
+		mu.Unlock()
+		t.Fatalf("expected pre-sentinel ConPTY bootstrap noise to be buffered/discarded, got %+v", outputs)
+	}
+	mu.Unlock()
+
+	// Now StartSentinel arrives followed by actual output
+	mgr.handleChunk(mp, []byte(pty.StartSentinel+"\x1b[2J\x1b[1;1Hhello scrollback\r\n"))
+	mu.Lock()
+	defer mu.Unlock()
+	if len(outputs) != 1 {
+		t.Fatalf("expected 1 output payload after StartSentinel, got %d", len(outputs))
+	}
+	if outputs[0].TargetID != "main" || outputs[0].SourceID != "proc-test-1" {
+		t.Fatalf("expected target=main sourceId=proc-test-1, got %+v", outputs[0])
+	}
+	if strings.Contains(outputs[0].Data, "\x1b[2J") || !strings.Contains(outputs[0].Data, "hello scrollback") {
+		t.Fatalf("unexpected sanitized payload: %q", outputs[0].Data)
 	}
 }

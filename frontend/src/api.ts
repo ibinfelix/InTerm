@@ -28,6 +28,7 @@ export interface ProcessStatePayload {
   urgencyReason?: string;
   initialReplay?: string;
   autoDismissSec?: number;
+  promotedFromMain?: boolean;
 }
 
 export interface Settings {
@@ -36,6 +37,7 @@ export interface Settings {
   instantStackKeywords: string[];
   windowBackdrop: "acrylic" | "mica" | "solid";
   theme: "light" | "dark";
+  flashTaskbarOnAttention: boolean;
 }
 
 export interface WorkspaceInfo {
@@ -213,6 +215,7 @@ export interface InitState {
 
 export interface OutputPayload {
   targetId: string;
+  sourceId?: string;
   data: string;
 }
 

@@ -1,0 +1,109 @@
+{
+  // InTerm dev loop (BL-008). Every task calls scripts/dev.ps1 and touches only build\bin\InTerm.dev.exe,
+  // never a running stable InTerm.exe. Don't run build/run/hot from inside InTerm.dev.exe itself:
+  // the stop step would close the host.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "InTerm: Stop Dev",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/scripts/dev.ps1",
+        "stop"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "InTerm: Build Dev",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/scripts/dev.ps1",
+        "build"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "InTerm: Run Dev",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/scripts/dev.ps1",
+        "run"
+      ],
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "InTerm: Launch Dev",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/scripts/dev.ps1",
+        "launch"
+      ],
+      "problemMatcher": []
+    },
+    {
+      // Explicit sequence: Stop Dev -> Build Dev -> Launch Dev (each step runs only if the previous one succeeds).
+      "label": "InTerm: Restart Dev (Stop > Build > Launch)",
+      "dependsOn": ["InTerm: Stop Dev", "InTerm: Build Dev", "InTerm: Launch Dev"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      // S10 (BL-005): launches InTerm.dev.exe with raw pill-output recording into build/bin/captures/.
+      "label": "InTerm: Capture Dev (record pill output)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/scripts/dev.ps1",
+        "capture"
+      ],
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "InTerm: Dev (Hot UI)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/scripts/dev.ps1",
+        "hot"
+      ],
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

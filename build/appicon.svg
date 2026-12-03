@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <!-- InTerm app icon (BL-004, option B): the prompt chevron + cursor bar on a dark glass tile. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2f3a"/>
+      <stop offset="1" stop-color="#14161c"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="55.5" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="3"/>
+  <path d="M64 76 L120 128 L64 180" fill="none" stroke="#6ee7ff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="138" y="166" width="62" height="24" rx="12" fill="#e5f9ff"/>
+</svg>

@@ -40,6 +40,9 @@ type Settings struct {
 	InstantStackKeywords []string     `json:"instantStackKeywords"`
 	WindowBackdrop       BackdropMode `json:"windowBackdrop"`
 	Theme                ThemeMode    `json:"theme"`
+	// FlashTaskbarOnAttention flashes the taskbar button while a pill awaits a decision and InTerm is not
+	// focused (FR-6, S10). Missing from pre-1.1 settings.json: loads as the default (on).
+	FlashTaskbarOnAttention bool `json:"flashTaskbarOnAttention"`
 }
 
 // DefaultSettings returns the SRS-specified defaults (with Light bright-glass default per S4).
@@ -55,14 +58,16 @@ func DefaultSettings() Settings {
 			"vite",
 			"uvicorn",
 		},
-		WindowBackdrop: BackdropAcrylic,
-		Theme:          ThemeLight,
+		WindowBackdrop:          BackdropAcrylic,
+		Theme:                   ThemeLight,
+		FlashTaskbarOnAttention: true,
 	}
 }
 
 // OutputPayload is emitted over Wails events for both main viewport and stacked processes.
 type OutputPayload struct {
-	TargetID string `json:"targetId"` // "main" or processID
+	TargetID string `json:"targetId"`           // "main" or processID
+	SourceID string `json:"sourceId,omitempty"` // Originating foreground process ID for rollback on pill promotion (S6)
 	Data     string `json:"data"`
 }
 
@@ -75,11 +80,12 @@ type CommandDonePayload struct {
 
 // ProcessStatePayload wraps ProcessInfo with urgency metadata and optional initial replay snapshot.
 type ProcessStatePayload struct {
-	Process        dsa.ProcessInfo `json:"process"`
-	Urgency        string          `json:"urgency"` // "RUNNING" | "ERROR" | "AWAITING_DECISION" | "CONFLICT"
-	UrgencyReason  string          `json:"urgencyReason,omitempty"`
-	InitialReplay  string          `json:"initialReplay,omitempty"`
-	AutoDismissSec int             `json:"autoDismissSec,omitempty"`
+	Process          dsa.ProcessInfo `json:"process"`
+	Urgency          string          `json:"urgency"` // "RUNNING" | "ERROR" | "AWAITING_DECISION" | "CONFLICT"
+	UrgencyReason    string          `json:"urgencyReason,omitempty"`
+	InitialReplay    string          `json:"initialReplay,omitempty"`
+	PromotedFromMain bool            `json:"promotedFromMain,omitempty"`
+	AutoDismissSec   int             `json:"autoDismissSec,omitempty"`
 }
 
 // ExecuteResult reports whether a command started, stacked, or hit a collision guardrail.

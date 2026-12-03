@@ -3,7 +3,6 @@ module interm
 go 1.27.4
 
 require (
-	github.com/UserExistsError/conpty v0.1.4
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.48.0
 )

@@ -16,6 +16,12 @@ import (
 //go:embed all:frontend/dist
 var embeddedAssets embed.FS
 
+// appIcon is the runtime window/taskbar icon fallback (BL-004). Windows amd64 builds load the
+// icon from the embedded resource in rsrc_windows_amd64.syso (resource ID 3) first.
+//
+//go:embed build/appicon.png
+var appIcon []byte
+
 func main() {
 	cwdFlag := flag.String("cwd", "", "Initial working directory for InTerm")
 	flag.Parse()
@@ -38,6 +44,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        "InTerm",
 		Description: "InTerm — Keyboard-First Windows Integrated Terminal Workstation",
+		Icon:        appIcon,
 		Services: []application.Service{
 			application.NewService(mgr),
 		},
@@ -104,6 +111,11 @@ func main() {
 	// FR-17 & S4: Live runtime Windows backdrop + Light/Dark material switching
 	mgr.SetBackdropFunc(func(mode manager.BackdropMode, theme manager.ThemeMode) {
 		applyWindowsBackdrop(win.NativeWindow(), mode, theme)
+	})
+
+	// FR-6 (S10): flash the taskbar button while a pill awaits a decision and InTerm isn't focused
+	mgr.SetAttentionFunc(func(flash bool) {
+		flashTaskbar(win.NativeWindow(), flash)
 	})
 
 	// FR-16: Native Windows folder picker for Saved Workspace Bookmarks

@@ -1,0 +1,8 @@
+{"t":0,"resize":[155,29]}
+{"t":86,"d":"\u001b[1t\u001b[c\u001b[?1004h\u001b[?9001h"}
+{"t":406,"d":"\u001b]777;INTERM_START\u0007"}
+{"t":422,"d":"\u001b[6n"}
+{"t":437,"d":"\u001b[12;1H"}
+{"t":535,"d":"# ./internal/...\r\npattern ./internal/...: GetFileAttributesEx .\\internal\\: The system cannot find the file specified.\r\nFAIL\t./internal/... [setup failed]\r\n"}
+{"t":550,"d":"FAIL\r\n\u001b]0;C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.0.0_x64__8wekyb3d8bbwe\\pwsh.exe\u001b\\"}
+{"t":587,"d":"\u001b[?1004l\u001b[?9001l"}

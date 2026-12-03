@@ -1,52 +1,119 @@
 # AGENTS.md — InTerm Development Guidelines
+> For both Claude Code and Antigravity which are used together on this project
 
 ## 1. Source of Truth
-`docs/SRS_Interm_v2.1.md` is the authoritative specification for **InTerm**.
-- **Read `docs/SRS_Interm_v2.1.md`, `docs/SPRINTS.md`, `CHANGELOG.md`, and `docs/DEVIATIONS.md` first** at the start of every session to align on requirements, sprint order, current progress, and any approved spec changes.
-- **Do not invent features** outside the SRS, and do not silently drop or simplify any Functional Requirement (`FR-1` through `FR-17`).
-- If a requirement in `docs/SRS_Interm_v2.1.md` is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`**.
+The **latest SRS revision** in `docs/` (`docs/SRS_Interm_v2.x.md`, currently **`v2.2`**, approved 2026-12-03) is the authoritative specification for **InTerm**. Older revisions are frozen history.
+- **Read the latest SRS, `docs/SPRINTS.md`, `CHANGELOG.md`, `docs/DEVIATIONS.md`, and `docs/BACKLOG.md` first** at the start of every session to align on requirements, the active milestone, current progress, approved spec changes, and pending ideas.
+- **Do not invent features** outside the current SRS revision, and do not silently drop or simplify any Functional Requirement (`FR-1` through the highest FR in the current revision).
+- If a requirement is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`** (`DEV-009+`).
+- **New feature ideas are not deviations.** Add them to `docs/BACKLOG.md` as `BL-xxx` and follow the intake pipeline in §2.
 
 ---
 
-## 2. How to Execute `docs/SRS_Interm_v2.1.md`
-Follow the **5 sequential milestones** defined in Section 7 of the SRS (broken into iterative sprints in `docs/SPRINTS.md`). Do not skip ahead to UI polish before backend data structures and ConPTY plumbing are verified.
+## 2. Release Lifecycle (v1.x)
 
-1. **Milestone 1 — Pure Go DSA Core (`/internal/dsa/`)**
-   - Implement all 6 structures from scratch in Go: `process_stack.go`, `attention_queue.go`, `command_trie.go` (including prefix + fuzzy matching), `ring_buffer.go`, `collision_guard.go`, and `task_dag.go`.
-   - **Hard Rule:** Do not replace core DSA logic with ad-hoc slices or third-party data-structure libraries. Every structure must expose live operation counters for the `Ctrl+Shift+I` DSA Inspector (`FR-11`).
-   - **Gate:** Write and pass `go test -v ./internal/dsa/...` before starting Milestone 2.
-2. **Milestone 2 — Wails v3 Shell & ConPTY**
-   - Configure Wails v3 for Windows (`Acrylic`/`Mica`/`Solid Dark` translucent backdrop, frameless window) with PowerShell (`pwsh` fallback to `powershell.exe`, `FR-1`) via ConPTY (16ms/4KB batched emitter) and `xterm.js`.
-   - Implement the **Blended Pinned Command Dock** (`FR-2`: flush bottom dock with hairline divider, *not* a floating frosted-glass pill).
-3. **Milestone 3 — Process Lifecycle, Liquid Glass Overlays & Safe Exit**
-   - Wire up auto-stacking (`1500ms` timer, instant-stack keywords, `Ctrl+Enter`, `FR-3`), persistent `terminalPool.ts`, Top Process Stack Bar with Persistent / Auto-Dismiss Clean Exits modes (`FR-4`) and quick-controls (`FR-5`), Slide-Down Glass Drawer, Windows process-tree termination (`FR-9`), and the Safe Exit Confirmation Modal (`FR-10`).
-4. **Milestone 4 — Intelligence, Guardrails & Inspector**
-   - Connect `AttentionQueue` decision/port scanning + `Alt+D` (`FR-6`), `CollisionGuard` toast prompts (`FR-7`), `CommandTrie` ghost-text + fuzzy popover + `history.json` (`FR-8`), and the `Ctrl+Shift+I` Live DSA Inspector (`FR-11`).
-5. **Milestone 5 — Workspace Detection, VS Code Tasks, Bookmarks & Options**
-   - Wire up automatic workspace detection (`FR-12`), `task_dag.go` with `.vscode/tasks.json` (JSONC + `${workspaceFolder}`, `FR-13`), async Git status badge (`FR-14`), contextual quick-action chips (`code .`, `explorer .`, default task, `FR-15`), Saved Workspace Bookmarks (`FR-16`), and the Essential Options Menu (`FR-17`).
+### Completed: v1.0.0 (tag `v1.0.0` → `79564d6`)
+Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per SRS v2.1 Section 7. Fix stages `FS0`–`FS5` followed. The full sprint breakdown is frozen in `docs/archive/SPRINTS_v1.0.md`.
+
+### Feature Intake Pipeline
+`Idea → docs/BACKLOG.md (BL-xxx) → developer approves for a release → next SRS revision adds FR-18+ (with Revision History row) → milestone/sprints planned in docs/SPRINTS.md → implemented & gated → CHANGELOG.md`
+- Never implement a `BL-xxx` item before it is specified in the current SRS revision, either as a new `FR-xx` or as a revised FR/section. **Exception:** `Tooling` items (developer workflow that doesn't ship in the app) need no SRS entry.
+- New items that arrive between sprints are triaged at the next sprint boundary (see `docs/BACKLOG.md` → Batch Intake).
+- Changes to existing behavior keep the existing FR ID (revise that FR in the new SRS revision and log it under `Changed`).
+
+### Naming & Versioning (IDs are global and never restart)
+| Kind | Next ID | Rule |
+| :--- | :--- | :--- |
+| Release | `1.1.0` | SemVer: new FRs → minor; fix stages only → patch; breaking `%APPDATA%/InTerm/*.json` or architecture change → major. Git tag `vX.Y.Z`. |
+| SRS revision | `v2.3` | One revision per minor release that adds or changes FRs. |
+| Milestone | `M6` | One per minor release (`M6` = v1.1, `M7` = v1.2). Split as `M6A`/`M6B` if large. |
+| Sprint | `Sprint 9` (`S9`) | 1–3 per milestone, each with an Exit Gate. |
+| Fix stage | `FS7` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
+| Requirement | `FR-23` | Added only via an SRS revision. |
+| Deviation | `DEV-009` | Only for genuine divergences from the current SRS. |
+| Backlog | `BL-001` | Unscheduled ideas (`docs/BACKLOG.md`). |
+
+### Release Workflow
+1. **Plan:** Choose `BL-xxx` items → write the SRS revision → add the milestone and sprints to `docs/SPRINTS.md` §3.
+2. **Sprint loop:** Pre-flight read → implement → Exit Gate → `CHANGELOG.md` → `docs/SPRINTS.md` tracker → commit. Do not start the next sprint until the gate passes. The Hard DSA Rule still applies: new core state goes in `internal/dsa/`, built from scratch, with `FR-11` Inspector counters.
+3. **Release Gate:** `go test -v -race -count=1 ./internal/...` passes, `npm run build` is clean, and the release `.exe` builds. Also do a **regression smoke pass of all FRs and active DEVs**, and confirm the previous release's `settings.json` / `history.json` / `workspaces.json` still load.
+4. **Cut:** Rename `[Unreleased]` → `## [X.Y.Z] - YYYY-MM-DD`, sync the version (`frontend/package.json`), commit `chore(release): vX.Y.Z`, then `git tag -a vX.Y.Z` (only when the developer asks).
+5. **Hotfix:** Branch `hotfix/X.Y.Z` from the release tag → `FSn` → `[X.Y.Z]` section → tag → merge back into `main`.
 
 ---
 
 ## 3. `CHANGELOG.md` Protocol
-Maintain a `CHANGELOG.md` file in the repository root to track state across sessions and give the developer a clear audit trail.
+Maintain `CHANGELOG.md` in the repository root as the cross-session audit trail.
 
 ### Rules
-- **Create `CHANGELOG.md`** on the first task if it does not exist.
-- **Update `CHANGELOG.md` immediately** after completing any Functional Requirement, Milestone, bug fix, or configuration change.
-- **Always tag entries with their SRS ID** (e.g., `[FR-4]`, `[FR-8]`, `[M1]`) so progress maps 1:1 to `docs/SRS_Interm_v2.1.md`.
-- **Keep entries factual and concise**—state what was built or fixed and which files were touched. Never log unverified or planned work as completed.
+- **Update `CHANGELOG.md` immediately** after completing any Functional Requirement, sprint, fix, or configuration change.
+- **Tag order:** `[Milestone|FS][Sprint][FR/DEV/BL]`, e.g. `[M6][S9][FR-18]` or `[FS7][FR-3]`. Every entry carries at least one SRS ID.
+- **Structure:** newest release first. Within a release, group by milestone or fix stage, then by `Added` / `Changed` / `Fixed` / `Deprecated` / `Removed`.
+- `[Unreleased]` holds only **verified** work that isn't tagged yet. Never log unverified or planned work as completed.
+- **Keep entries factual and concise.** Say what was built or fixed and which files were touched.
 
 ### Format (Keep a Changelog)
 ```markdown
-# Changelog
-
 ## [Unreleased]
 
-### Milestone 1 — Core Data Structures
+## [1.1.0] - 2027-01-15
+### Milestone 6 — <Theme>
 #### Added
-- [FR-3] Implemented `ProcessStack` (doubly linked list + hash map) with O(1) lookup/removal counters in `internal/dsa/process_stack.go`.
-- [FR-8] Implemented `CommandTrie` with two-stage prefix + fuzzy search in `internal/dsa/command_trie.go`.
-
+- [M6][S9][FR-18] Implemented … in `internal/…`.
+#### Changed
+- [M6][S10][FR-8] Extended `CommandTrie` … (FR-8 revised in SRS v2.2).
 #### Fixed
-- [FR-13] Handled trailing commas in `.vscode/tasks.json` JSONC parser (`internal/workspace/tasks.go`).
+- [FS7][FR-3] …
+
+## [1.0.0] - 2026-12-02
 ```
+
+---
+
+## 4. Current Project State, Build Workflow & Architectural Guardrails
+
+### Current Status
+- **v1.0.0 released** (tag `v1.0.0` → `79564d6`): Milestones `M1`–`M5` (`FR-1`–`FR-17`) and Fix Stages `FS0`–`FS5`.
+- **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9` and `Sprint 10` are done; `Sprint 11` is next. `FS6` is verified in the working tree and ships with 1.1.0. `64/64` Go `-race` tests pass across `internal/dsa`, `internal/manager`, `internal/pty`, and `internal/workspace`.
+- Deviations `DEV-001`–`DEV-008` are in `docs/DEVIATIONS.md` (`DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
+
+### Build, Test & Hot-Reload Commands (Windows PowerShell 5.1)
+If `go` is not on `PATH` in a fresh shell session:
+```powershell
+$env:PATH = "C:\Program Files\Go\bin;$env:USERPROFILE\go\bin;$env:PATH"
+```
+
+- **Build frontend (`frontend/dist`, embedded into Go via `//go:embed all:frontend/dist`):**
+  ```powershell
+  Push-Location frontend; npm run build; Pop-Location
+  ```
+- **Run full Go race test suite:**
+  ```powershell
+  go test -v -race -count=1 ./internal/...
+  ```
+- **Compile standalone Windows binary (close any running `InTerm.exe` first):**
+  ```powershell
+  go build -ldflags="-s -w -H windowsgui" -o build\bin\InTerm.exe .
+  ```
+- **Dev loop (preferred for iteration, `BL-008`):** `scripts/dev.ps1` builds and relaunches a separate `build\bin\InTerm.dev.exe`. It never touches a running stable `InTerm.exe`. Use it after code changes, from VS Code (`InTerm: …` tasks in `.vscode/tasks.json`) or directly:
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 run   # stop + build frontend + build Go + relaunch
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 build # stop + build only
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 hot   # Vite dev server + InTerm.dev.exe with live CSS/TS reload
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 launch # start the last build without rebuilding
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 stop
+  ```
+  `build`/`run`/`capture` also work from inside `InTerm.dev.exe` itself (e.g. its own Tasks popover). The script detects this and hands off to a detached WMI-created helper, because closing the dev window kills its own children (FR-9 job objects). The helper logs to `build\bin\dev-handoff.log`. `hot` must run from VS Code or the stable `InTerm.exe`. `capture` launches the dev build with `INTERM_CAPTURE_DIR=build\bin\captures` (raw pill output recorder, S10).
+- **Live CSS/UI hot-reload, manual alternative (no `wails3 dev` scaffold required):**
+  - Terminal 1: `cd frontend; npm run dev` (`http://127.0.0.1:5173`)
+  - Terminal 2: `$env:FRONTEND_DEVSERVER_URL = "http://127.0.0.1:5173"; .\build\bin\InTerm.exe`
+  - Vite is pinned to `127.0.0.1` in `frontend/vite.config.ts`. Dev builds load `http://wails.localhost:5173`, which WebView2 resolves to IPv4 only.
+
+### Non-Negotiable Architectural Guardrails (Lessons from `FS0`–`FS6` and `S9`)
+1. **Windows 11 Translucency (`backdrop_windows.go`, `main.go`):** Wails v3 translucent windows use `WS_EX_NOREDIRECTIONBITMAP` (DirectComposition). Always keep `DwmExtendFrameIntoClientArea(-1)`, `DWMWA_SYSTEMBACKDROP_TYPE`, `DWMWA_USE_IMMERSIVE_DARK_MODE`, `DisableFramelessWindowDecorations: true`, `WS_SYSMENU` intact, and `uxtheme.dll!SetWindowThemeAttribute(WTA_NONCLIENT)`. **Never** strip `WS_SYSMENU` or switch back to `SetWindowCompositionAttribute`. Keep `background: "#00000000"` in both `xterm.js` themes (`frontend/src/terminalPool.ts`).
+2. **ConPTY Auto-Stacking & Main Scrollback (`internal/pty/shell.go`, `internal/manager/manager.go`):** Keep `StartSentinel` (`\x1b]777;INTERM_START\x07`) so PowerShell cold-start latency never triggers the `1500ms` timer and pre-sentinel ConPTY screen wipes are discarded. Keep `sanitizeMainPaneChunk` for non-interactive main-pane output (preserving raw ANSI for stacked pills and interactive main pagers like `man`/`less`/`git log`).
+3. **Test Store Isolation:** Any Go test creating a `Manager` and modifying settings, history, or bookmarks must point `mgr.wsStore` and `mgr.historyStore` to `t.TempDir()` so `%APPDATA%\InTerm\` is never mutated.
+4. **In-Place DOM Patching:** Keep polling UIs (`frontend/src/statsModal.ts`, `frontend/src/topBar.ts`) patching existing DOM nodes in place with one-shot animation classes rather than replacing `innerHTML` on timer ticks.
+5. **App Manifest DPI (`build/windows/InTerm.exe.manifest`, `rsrc_windows_amd64.syso`):** Keep `dpiAwareness` `permonitorv2,permonitor` (plus `dpiAware` `true/pm`) in the manifest. Once the exe carries a manifest, Wails skips its runtime DPI setup, and without these entries the window renders DPI-unaware and blurry. After editing the icon or manifest, regenerate the resource:
+   `wails3 generate syso -arch amd64 -icon build\windows\icon.ico -manifest build\windows\InTerm.exe.manifest -out rsrc_windows_amd64.syso`
+

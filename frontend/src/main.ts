@@ -34,6 +34,9 @@ function isGlobalShortcut(e: KeyboardEvent, fromTerminal = false): boolean {
     // Let plain Esc reach interactive TUIs/agents (claude, vim, man); Shift+Esc hides the drawer.
     return fromTerminal ? e.shiftKey : true;
   }
+  if (e.shiftKey && !e.ctrlKey && !e.altKey && (e.key === "PageUp" || e.key === "PageDown")) {
+    return true;
+  }
   if (e.ctrlKey && e.key === "Tab") return true;
 
   const k = e.key.toLowerCase();
@@ -74,16 +77,72 @@ async function bootstrap(): Promise<void> {
   const exitModal = document.getElementById("exit-modal") as HTMLDivElement;
   const collisionToast = document.getElementById("collision-toast") as HTMLDivElement;
 
-  // Transparent xterm.js main viewport (SRS Section 2) with copy/paste support (FS1)
+  // Transparent xterm.js main viewport (SRS Section 2) with copy/paste & deep scrollback (FS1, S6)
   const mainTerm = new Terminal({
     allowTransparency: true,
     cursorBlink: true,
     fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
     fontSize: 13.5,
     lineHeight: 1.25,
-    scrollback: 5000,
+    scrollback: 10000,
     theme: getXtermTheme("light"),
   });
+
+  // Bounded chunk log tagged by sourceId so a foreground command promoted to its own pill
+  // can have its warmup echo/output cleanly erased from the main terminal without losing prior history (S6).
+  const MAX_MAIN_HISTORY_BYTES = 512 * 1024;
+  let mainHistoryChunks: Array<{ sourceId: string | null; data: string }> = [];
+  let mainHistoryBytes = 0;
+  const promotedProcIds = new Set<string>();
+
+  const writeMain = (data: string, sourceId: string | null = null): void => {
+    if (!data) return;
+    if (sourceId && promotedProcIds.has(sourceId)) return;
+    mainHistoryChunks.push({ sourceId, data });
+    mainHistoryBytes += data.length;
+    while (mainHistoryBytes > MAX_MAIN_HISTORY_BYTES && mainHistoryChunks.length > 1) {
+      const dropped = mainHistoryChunks.shift();
+      if (dropped) mainHistoryBytes -= dropped.data.length;
+    }
+    mainTerm.write(data);
+  };
+
+  const writelnMain = (line: string): void => {
+    writeMain(`${line}\r\n`, null);
+  };
+
+  const rollbackMainSource = (sourceId: string): void => {
+    promotedProcIds.add(sourceId);
+    let removed = false;
+    const kept: Array<{ sourceId: string | null; data: string }> = [];
+    let bytes = 0;
+    for (const chunk of mainHistoryChunks) {
+      if (chunk.sourceId === sourceId) {
+        removed = true;
+        continue;
+      }
+      kept.push(chunk);
+      bytes += chunk.data.length;
+    }
+    if (!removed) return;
+
+    mainHistoryChunks = kept;
+    mainHistoryBytes = bytes;
+
+    const buf = mainTerm.buffer.active;
+    const wasAtBottom = buf.viewportY >= buf.baseY;
+    const prevY = buf.viewportY;
+    mainTerm.reset();
+
+    const replay = kept.map((c) => c.data).join("");
+    if (replay) {
+      mainTerm.write(replay, () => {
+        if (!wasAtBottom) {
+          mainTerm.scrollToLine(Math.min(prevY, mainTerm.buffer.active.baseY));
+        }
+      });
+    }
+  };
 
   mainTerm.attachCustomKeyEventHandler((ev: KeyboardEvent) => {
     if (ev.type === "keydown") {
@@ -251,6 +310,7 @@ async function bootstrap(): Promise<void> {
       instantStackKeywords: ["claude", "npm run dev", "pnpm dev", "dotnet watch", "vite", "uvicorn"],
       windowBackdrop: "acrylic",
       theme: "light",
+      flashTaskbarOnAttention: true,
     },
     {
       onSwitchWorkspace: (path) => api.switchWorkspace(path),
@@ -398,6 +458,22 @@ async function bootstrap(): Promise<void> {
         }
       }
 
+      // Shift+PageUp / Shift+PageDown: Scroll main terminal history from anywhere (S6)
+      if (
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        (e.key === "PageUp" || e.key === "PageDown") &&
+        !drawer.isOpen() &&
+        !optionsMenu.isOpen() &&
+        !statsModal.isOpen() &&
+        exitModal.classList.contains("hidden")
+      ) {
+        e.preventDefault();
+        mainTerm.scrollPages(e.key === "PageUp" ? -1 : 1);
+        return;
+      }
+
       // Ctrl+, or Ctrl+Shift+W: Toggle Settings & Options Menu (FR-17)
       if ((e.ctrlKey && !e.shiftKey && !e.altKey && key === ",") || (e.ctrlKey && e.shiftKey && key === "w")) {
         e.preventDefault();
@@ -477,7 +553,7 @@ async function bootstrap(): Promise<void> {
   api.on<OutputPayload>("pty:output", (payload) => {
     if (!payload) return;
     if (payload.targetId === "main") {
-      mainTerm.write(payload.data);
+      writeMain(payload.data, payload.sourceId ?? null);
     } else {
       pool.write(payload.targetId, payload.data);
     }
@@ -485,6 +561,8 @@ async function bootstrap(): Promise<void> {
 
   api.on<{ targetId: string }>("pty:clear", (payload) => {
     if (payload?.targetId === "main") {
+      mainHistoryChunks = [];
+      mainHistoryBytes = 0;
       mainTerm.clear();
     }
   });
@@ -536,6 +614,9 @@ async function bootstrap(): Promise<void> {
 
   api.on<ProcessStatePayload>("process:added", (payload) => {
     if (!payload?.process) return;
+    if (payload.promotedFromMain) {
+      rollbackMainSource(payload.process.id);
+    }
     pool.ensure(payload.process.id, payload.initialReplay);
     topBar.upsert(payload);
   });
@@ -594,17 +675,17 @@ async function bootstrap(): Promise<void> {
     }
     topBar.setAll(state.processes ?? []);
 
-    mainTerm.writeln(
+    writelnMain(
       `\x1b[38;5;81mInTerm\x1b[0m · Shell: \x1b[32m${state.shell.kind}\x1b[0m (${state.shell.path})`,
     );
-    mainTerm.writeln(`\x1b[90mWorking Directory: ${state.cwd}\x1b[0m`);
+    writelnMain(`\x1b[90mWorking Directory: ${state.cwd}\x1b[0m`);
     if (state.workspace?.tasks?.length) {
-      mainTerm.writeln(
+      writelnMain(
         `\x1b[90mWorkspace Tasks (${state.workspace.tasks.length}): ${state.workspace.tasks.map((t) => t.label).join(", ")}\x1b[0m`,
       );
     }
   } catch (err) {
-    mainTerm.writeln(`\x1b[31mFailed to initialize InTerm backend: ${String(err)}\x1b[0m`);
+    writelnMain(`\x1b[31mFailed to initialize InTerm backend: ${String(err)}\x1b[0m`);
   }
 
   dock.focus();

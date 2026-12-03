@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,10 +26,14 @@ type managedProc struct {
 	ring          *dsa.RingBuffer
 	rawReplay     strings.Builder
 	partial       string
-	stacked       bool
-	inlineOnly    bool
-	timerStarted  bool
-	timeoutMs     int
+	stacked         bool
+	inlineOnly      bool
+	interactiveMain bool
+	seenStart       bool
+	preStartBuf     string
+	lastConPTYRow   int
+	timerStarted    bool
+	timeoutMs       int
 	exited        bool
 	dismissed     bool
 	port          int
@@ -41,7 +47,17 @@ type managedProc struct {
 	readyCh              chan struct{}
 	readyOnce            sync.Once
 	timer                *time.Timer
-	idleTimer     *time.Timer
+	idleTimer     stoppable
+	blockTimer    stoppable    // pending blockedDebounce check (S10)
+	blockedReport statusReport // last root OSC 7501 blocked report, for the attention reason
+	lastInputAt   time.Time    // last SendInput to this pill (a BEL right after a keystroke is a reaction, not a request)
+	capture       *captureSink // debug-only raw output recorder (INTERM_CAPTURE_DIR, S10); nil when disabled
+	signals       termSignalScanner // OSC 7501 / BEL / OSC 9 / OSC 777 scanner (S10, DEV-008); PTY reader only
+	agentStatus   bool              // pill reported OSC 7501 status: its reports are authoritative, heuristics off
+	agentState    string            // last root OSC 7501 state (idle/working/blocked/done/error)
+	agentApp      string            // app= from the last OSC 7501 report, e.g. "claude-code"
+	attnSource    string            // what raised AWAITING_DECISION: "status", "signal" or "pattern"
+	attnHold      bool              // attention was raised by the chunk being processed: don't clear it on that same output
 	mu            sync.Mutex
 }
 
@@ -55,6 +71,10 @@ type Manager struct {
 	emit         EventEmitter
 	quitFn       func()
 	backdropFn   func(BackdropMode, ThemeMode)
+	attentionFn  func(flash bool) // FR-6 taskbar flash (S10): true = start flashing, false = stop
+	after        func(time.Duration, func()) stoppable // attention timers; replay tests swap in a virtual clock
+	now          func() time.Time                      // attention clock (time.Now; virtual in replay tests)
+	attnFlashing bool
 	pickDirFn    func() (string, error)
 	settings     Settings
 	historyStore *HistoryStore
@@ -110,6 +130,8 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 		shell:          shell,
 		emit:           emit,
 		settings:       DefaultSettings(),
+		after:          realAfter,
+		now:            time.Now,
 		historyStore:   NewHistoryStore(""),
 		wsStore:        workspace.NewStore(""),
 		detector:       workspace.NewDetector(),
@@ -125,24 +147,8 @@ func NewManager(initialCwd string, emit EventEmitter) (*Manager, error) {
 	}
 
 	// Restore persisted settings.json (FR-17)
-	var savedSettings Settings
-	if ok, err := mgr.wsStore.LoadSettingsJSON(&savedSettings); err == nil && ok {
-		if savedSettings.AutoStackTimeoutMs <= 0 {
-			savedSettings.AutoStackTimeoutMs = 1500
-		}
-		if savedSettings.ExitPillMode != ExitPillAutoDismissClean {
-			savedSettings.ExitPillMode = ExitPillPersistent
-		}
-		if savedSettings.WindowBackdrop == "" {
-			savedSettings.WindowBackdrop = BackdropAcrylic
-		}
-		if savedSettings.Theme != ThemeLight && savedSettings.Theme != ThemeDark {
-			savedSettings.Theme = ThemeLight
-		}
-		if len(savedSettings.InstantStackKeywords) == 0 {
-			savedSettings.InstantStackKeywords = DefaultSettings().InstantStackKeywords
-		}
-		mgr.settings = savedSettings
+	if saved, ok := restoreSettings(mgr.wsStore); ok {
+		mgr.settings = saved
 	}
 
 	// Restore persisted workspaces.json bookmarks (FR-16)
@@ -179,6 +185,58 @@ func (m *Manager) SetQuitFunc(fn func()) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.quitFn = fn
+}
+
+// stoppable is a pending timer (*time.Timer satisfies it).
+type stoppable interface{ Stop() bool }
+
+func realAfter(d time.Duration, f func()) stoppable { return time.AfterFunc(d, f) }
+
+// SetAttentionFunc registers the FR-6 taskbar flash hook: called with true when a pill starts awaiting a
+// decision (and flashTaskbarOnAttention is on), and with false once no pill is waiting any more.
+func (m *Manager) SetAttentionFunc(fn func(flash bool)) {
+	m.mu.Lock()
+	m.attentionFn = fn
+	m.mu.Unlock()
+}
+
+// syncTaskbarAttention starts the taskbar flash when a pill newly awaits a decision, and stops it when
+// none is waiting (or the setting was turned off).
+func (m *Manager) syncTaskbarAttention(newlyWaiting bool) {
+	m.mu.RLock()
+	procs := make([]*managedProc, 0, len(m.procs))
+	for _, mp := range m.procs {
+		procs = append(procs, mp)
+	}
+	m.mu.RUnlock()
+
+	waiting := false
+	for _, mp := range procs {
+		mp.mu.Lock()
+		w := mp.urgency == dsa.PriorityAwaitingDecision && mp.stacked && !mp.exited && !mp.dismissed
+		mp.mu.Unlock()
+		if w {
+			waiting = true
+			break
+		}
+	}
+
+	m.mu.Lock()
+	fn := m.attentionFn
+	enabled := m.settings.FlashTaskbarOnAttention
+	call, flash := false, false
+	switch {
+	case waiting && enabled && newlyWaiting:
+		call, flash = true, true
+		m.attnFlashing = true
+	case m.attnFlashing && (!waiting || !enabled):
+		call, flash = true, false
+		m.attnFlashing = false
+	}
+	m.mu.Unlock()
+	if call && fn != nil {
+		fn(flash)
+	}
 }
 
 // SetBackdropFunc registers the live Windows backdrop & Light/Dark material switcher for FR-17 / S4.
@@ -260,6 +318,7 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 		backdropFn(next.WindowBackdrop, next.Theme)
 	}
 	emit("settings:updated", next)
+	m.syncTaskbarAttention(false)
 	return next
 }
 
@@ -403,6 +462,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 
 	instantStack := forceStack || m.MatchesInstantStackKeyword(trimmed)
 	inlineOnly := !instantStack && isInlineOnlyCommand(trimmed)
+	interactiveMain := !instantStack && isInteractiveInlineCommand(trimmed)
 	label := customLabel
 	if label == "" {
 		label = trimmed
@@ -414,37 +474,43 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 
 	procID := fmt.Sprintf("proc-%d", m.idSeq.Add(1))
 	mp := &managedProc{
-		id:         procID,
-		command:    trimmed,
-		label:      label,
-		cwd:        cwd,
-		wsTag:      wsTag,
-		ring:       dsa.NewRingBuffer(dsa.DefaultRingBufferCapacity),
-		stacked:    instantStack,
-		inlineOnly: inlineOnly,
-		timeoutMs:  timeoutMs,
-		urgency:    dsa.PriorityRunning,
-		exitCh:     make(chan int, 1),
-		readyCh:    make(chan struct{}),
+		id:              procID,
+		command:         trimmed,
+		label:           label,
+		cwd:             cwd,
+		wsTag:           wsTag,
+		ring:            dsa.NewRingBuffer(dsa.DefaultRingBufferCapacity),
+		stacked:         instantStack,
+		inlineOnly:      inlineOnly,
+		interactiveMain: interactiveMain,
+		lastConPTYRow:   1,
+		timeoutMs:       timeoutMs,
+		urgency:         dsa.PriorityRunning,
+		exitCh:          make(chan int, 1),
+		readyCh:         make(chan struct{}),
+		capture:         newCaptureSink(procID, label),
 	}
 
 	if !instantStack {
 		emit("pty:output", OutputPayload{
 			TargetID: "main",
+			SourceID: procID,
 			Data:     fmt.Sprintf("\r\n\x1b[38;5;81m❯\x1b[0m \x1b[1m%s\x1b[0m\r\n", trimmed),
 		})
 		emit("pty:fg_started", map[string]any{
 			"command":     trimmed,
-			"interactive": isInteractiveInlineCommand(trimmed),
+			"interactive": interactiveMain,
 		})
 	}
 
 	startedAt := time.Now()
+	mp.capture.resize(cols, rows)
 	sess, err := pty.StartSession(pty.SessionOptions{
 		Command:   trimmed,
 		Cwd:       cwd,
 		Cols:      cols,
 		Rows:      rows,
+		Env:       defaultPillEnv(), // + agent status opt-ins (DEV-008)
 		ShellPath: shellPath,
 		OnChunk: func(data []byte) {
 			m.handleChunk(mp, data)
@@ -533,24 +599,132 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 	}
 
 	emit("process:added", ProcessStatePayload{
-		Process:       info,
-		Urgency:       dsa.PriorityRunning.String(),
-		InitialReplay: replay,
+		Process:          info,
+		Urgency:          dsa.PriorityRunning.String(),
+		InitialReplay:    replay,
+		PromotedFromMain: fromTimer,
 	})
+	m.raiseIfBlocked(mp) // an agent that was already blocked before its pill reached the stack (S10)
+}
+
+var (
+	// Strips erase-display, alt-screen toggles, ConPTY input/focus init modes, cursor flicker,
+	// and OSC window-title updates for non-interactive foreground main-pane output so previous
+	// queries remain intact in xterm.js scrollback (S6).
+	mainPaneStripRegex = regexp.MustCompile(`\x1b\[[0-3]?J|\x1b\[\?(?:1049|25|9001|1004)[hl]|\x1b\]0;[^\x07\x1b]*(?:\x07|\x1b\\)`)
+	mainPaneCUPRegex   = regexp.MustCompile(`\x1b\[(\d*)(?:;(\d*))?[Hf]`)
+)
+
+// sanitizeMainPaneChunk converts Windows ConPTY absolute screen positioning and strips display
+// erases for non-interactive foreground output so prior commands stay scrollable in main history.
+func sanitizeMainPaneChunk(text string, lastRow *int) string {
+	s := mainPaneStripRegex.ReplaceAllString(text, "")
+	if s == "" {
+		return ""
+	}
+	if *lastRow <= 0 {
+		*lastRow = 1
+	}
+
+	matches := mainPaneCUPRegex.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		*lastRow += strings.Count(s, "\n")
+		return s
+	}
+
+	var out strings.Builder
+	out.Grow(len(s))
+	pos := 0
+	for _, m := range matches {
+		if m[0] > pos {
+			lit := s[pos:m[0]]
+			out.WriteString(lit)
+			*lastRow += strings.Count(lit, "\n")
+		}
+
+		row := 1
+		if m[2] >= 0 && m[3] > m[2] {
+			if n, err := strconv.Atoi(s[m[2]:m[3]]); err == nil && n > 0 {
+				row = n
+			}
+		}
+		col := 1
+		if m[4] >= 0 && m[5] > m[4] {
+			if n, err := strconv.Atoi(s[m[4]:m[5]]); err == nil && n > 0 {
+				col = n
+			}
+		}
+
+		if row > *lastRow {
+			diff := row - *lastRow
+			if diff > 4 {
+				diff = 4
+			}
+			out.WriteString(strings.Repeat("\r\n", diff))
+			if col > 1 {
+				out.WriteString(fmt.Sprintf("\x1b[%dC", col-1))
+			}
+			*lastRow = row
+		} else if row == *lastRow {
+			if col > 1 {
+				out.WriteString(fmt.Sprintf("\r\x1b[%dC", col-1))
+			} else if out.Len() > 0 {
+				out.WriteByte('\r')
+			}
+		}
+		// If row < *lastRow, ignore upward cursor jump so previous scrollback/lines are never overwritten.
+		pos = m[1]
+	}
+
+	if pos < len(s) {
+		lit := s[pos:]
+		out.WriteString(lit)
+		*lastRow += strings.Count(lit, "\n")
+	}
+	return out.String()
 }
 
 func (m *Manager) handleChunk(mp *managedProc, data []byte) {
+	mp.capture.write(data) // raw bytes, before any sentinel/sanitizer filtering (no-op unless capturing)
+	if sig := mp.signals.scan(data); sig.Queries > 0 || len(sig.Reports) > 0 || len(sig.Notify) > 0 {
+		if sig.Queries > 0 {
+			// Answer agent CLIs' OSC 7501 probe so they start reporting working/blocked/idle (S10, DEV-008).
+			mp.mu.Lock()
+			sess := mp.session
+			mp.mu.Unlock()
+			if sess != nil {
+				mp.capture.input(osc7501Reply)
+				go func() { _ = sess.Write(osc7501Reply) }()
+			}
+		}
+		m.applyTermSignals(mp, sig)
+	}
 	text := string(data)
 
-	// Detect & strip invisible post-boot start sentinel so FR-3 grace timer only measures
-	// actual command runtime (excluding Windows PowerShell cold-start overhead).
+	mp.mu.Lock()
+	// Buffer and discard Windows ConPTY's initial clear-screen/title bootstrap noise emitted
+	// before PowerShell outputs StartSentinel, so foreground commands never erase main scrollback (S6).
 	sawStart := false
-	if strings.Contains(text, pty.StartSentinel) {
-		sawStart = true
+	if !mp.seenStart {
+		mp.preStartBuf += text
+		if idx := strings.Index(mp.preStartBuf, pty.StartSentinel); idx >= 0 {
+			sawStart = true
+			mp.seenStart = true
+			text = mp.preStartBuf[idx+len(pty.StartSentinel):]
+			mp.preStartBuf = ""
+		} else if len(mp.preStartBuf) > 4096 {
+			// Safety valve for raw/non-PowerShell sessions that never emit StartSentinel
+			mp.seenStart = true
+			text = mp.preStartBuf
+			mp.preStartBuf = ""
+		} else {
+			mp.mu.Unlock()
+			return
+		}
+	} else if strings.Contains(text, pty.StartSentinel) {
 		text = strings.ReplaceAll(text, pty.StartSentinel, "")
 	}
 
-	mp.mu.Lock()
 	if sawStart && !mp.stacked && !mp.inlineOnly && !mp.timerStarted && !mp.exited {
 		mp.timerStarted = true
 		wsTag := mp.wsTag
@@ -591,19 +765,24 @@ func (m *Manager) handleChunk(mp *managedProc, data []byte) {
 	isStacked := mp.stacked
 	isExited := mp.exited
 
+	emitData := text
+	if !isStacked && !mp.interactiveMain {
+		emitData = sanitizeMainPaneChunk(text, &mp.lastConPTYRow)
+	}
+
 	// Reset idle-after-question timer for FR-6 interactive AI agent detection
 	if mp.idleTimer != nil {
 		mp.idleTimer.Stop()
 	}
 	if isStacked && !isExited {
-		mp.idleTimer = time.AfterFunc(1800*time.Millisecond, func() {
-			m.scanAndNotify(mp, true)
+		mp.idleTimer = m.after(1800*time.Millisecond, func() {
+			m.scanAndNotify(mp, true, false)
 		})
 	}
 	mp.mu.Unlock()
 
 	if isStacked && !isExited {
-		m.scanAndNotify(mp, false)
+		m.scanAndNotify(mp, false, newLinesAppended)
 		// Check readiness signal for background prerequisite tasks (S4)
 		cleanText := strings.TrimSpace(StripANSI(text))
 		if cleanText != "" && looksReadyForDependents(cleanText) {
@@ -615,21 +794,31 @@ func (m *Manager) handleChunk(mp *managedProc, data []byte) {
 		}
 	}
 
+	if emitData == "" {
+		return
+	}
+
 	m.mu.RLock()
 	emit := m.emit
 	m.mu.RUnlock()
 
 	target := "main"
+	sourceID := mp.id
 	if isStacked {
 		target = mp.id
+		sourceID = ""
 	}
 	emit("pty:output", OutputPayload{
 		TargetID: target,
-		Data:     text,
+		SourceID: sourceID,
+		Data:     emitData,
 	})
 }
 
-func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
+// scanAndNotify runs the FR-6 tail heuristics (decision patterns, ports). newOutput reports whether the
+// chunk that triggered the scan appended new lines; such output clears a heuristic AWAITING_DECISION that
+// is no longer on screen (FR-6 clearing). Pills reporting OSC 7501 status skip the decision heuristics.
+func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput, newOutput bool) {
 	mp.mu.Lock()
 	if !mp.stacked || mp.exited || mp.dismissed {
 		mp.mu.Unlock()
@@ -640,6 +829,12 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
 	oldPort := mp.port
 	oldUrgency := mp.urgency
 	oldReason := mp.reason
+	statusDriven := mp.agentStatus
+	heuristicAttn := oldUrgency == dsa.PriorityAwaitingDecision && (mp.attnSource == "signal" || mp.attnSource == "pattern")
+	held := mp.attnHold
+	if !idleAfterOutput {
+		mp.attnHold = false // the hold covers only the scan of the chunk that raised the attention
+	}
 	mp.mu.Unlock()
 
 	scan := ScanProcessTail(tail, partial, idleAfterOutput)
@@ -663,9 +858,19 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
 		})
 	}
 
-	if scan.NeedsAttention && scan.Urgency < newUrgency {
+	newSource := ""
+	switch {
+	case statusDriven:
+		// the agent's OSC 7501 reports decide AWAITING_DECISION (applyTermSignals)
+	case scan.NeedsAttention && scan.Urgency < newUrgency:
 		newUrgency = scan.Urgency
 		newReason = scan.Reason
+		newSource = "pattern"
+		changed = true
+	case newOutput && !held && heuristicAttn && !scan.NeedsAttention:
+		// new non-prompt output followed the prompt: it was answered or abandoned (FR-6 clearing)
+		newUrgency = dsa.PriorityRunning
+		newReason = ""
 		changed = true
 	}
 
@@ -675,15 +880,29 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
 
 	mp.mu.Lock()
 	mp.port = newPort
-	mp.urgency = newUrgency
-	mp.reason = newReason
+	if newUrgency != oldUrgency {
+		mp.attnSource = newSource
+	}
 	mp.mu.Unlock()
+	m.publishUrgency(mp, newUrgency, newReason)
+}
+
+// publishUrgency stores a pill's urgency and pushes it to the AttentionQueue and the frontend.
+func (m *Manager) publishUrgency(mp *managedProc, urgency dsa.AttentionPriority, reason string) {
+	mp.mu.Lock()
+	old := mp.urgency
+	mp.urgency = urgency
+	mp.reason = reason
+	mp.mu.Unlock()
+	if (old == dsa.PriorityAwaitingDecision) != (urgency == dsa.PriorityAwaitingDecision) {
+		defer m.syncTaskbarAttention(urgency == dsa.PriorityAwaitingDecision)
+	}
 
 	m.AttentionQueue.PushOrUpdate(dsa.AttentionItem{
 		ProcessID: mp.id,
 		Label:     mp.label,
-		Priority:  newUrgency,
-		Reason:    newReason,
+		Priority:  urgency,
+		Reason:    reason,
 	})
 
 	info, ok := m.ProcessStack.Get(mp.id)
@@ -695,9 +914,139 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput bool) {
 	m.mu.RUnlock()
 	emit("process:updated", ProcessStatePayload{
 		Process:       info,
-		Urgency:       newUrgency.String(),
-		UrgencyReason: newReason,
+		Urgency:       urgency.String(),
+		UrgencyReason: reason,
 	})
+}
+
+const (
+	// blockedDebounce is how long an OSC 7501 blocked state must last before the pill blinks, so brief
+	// transitional reports don't flicker the pill or flash the taskbar.
+	blockedDebounce = 400 * time.Millisecond
+	// authBlockedDebounce applies to kind=auth: Antigravity CLI 1.5 reports "blocked kind=auth: Sign in
+	// required" for ~0.4 s at every startup before going idle. A real sign-in prompt waits much longer.
+	authBlockedDebounce = 3 * time.Second
+	// bellAfterInputGrace ignores a BEL that follows input to the same pill this closely: pagers and line
+	// editors ring the bell in reaction to keys (e.g. less at end of file), not to ask for attention.
+	bellAfterInputGrace = time.Second
+)
+
+// applyTermSignals turns OSC 7501 reports and generic notifications into pill attention (FR-6, DEV-008).
+//   - OSC 7501 (root record only; child records such as background shells are ignored): blocked raises
+//     AWAITING_DECISION once it has lasted blockedDebounce; any other state clears it. Once a pill reports
+//     status, it is authoritative.
+//   - BEL / OSC 9 / OSC 777;notify raise AWAITING_DECISION for pills without OSC 7501 status.
+func (m *Manager) applyTermSignals(mp *managedProc, sig termSignals) {
+	mp.mu.Lock()
+	var root *statusReport
+	for i := range sig.Reports {
+		r := &sig.Reports[i]
+		if r.ID != "" {
+			continue
+		}
+		mp.agentStatus = true
+		if r.App != "" {
+			mp.agentApp = r.App
+		}
+		if r.State == "clear" {
+			mp.agentState = ""
+		} else {
+			mp.agentState = r.State
+		}
+		root = r
+	}
+	if root != nil && root.State == "blocked" {
+		mp.blockedReport = *root
+	}
+	notify := ""
+	if !mp.agentStatus {
+		recentInput := !mp.lastInputAt.IsZero() && m.now().Sub(mp.lastInputAt) < bellAfterInputGrace
+		for _, n := range sig.Notify {
+			if n == "bell" && recentInput {
+				continue // reaction to the user's own keystroke
+			}
+			notify = n
+		}
+	}
+	publishable := mp.stacked && !mp.exited && !mp.dismissed
+	old, oldSource := mp.urgency, mp.attnSource
+	// any root report settles a pending blocked check: blocked re-arms it below, other states cancel it
+	if root != nil && mp.blockTimer != nil {
+		mp.blockTimer.Stop()
+		mp.blockTimer = nil
+	}
+	mp.mu.Unlock()
+
+	switch {
+	case root != nil && root.State == "blocked":
+		if old == dsa.PriorityAwaitingDecision && oldSource == "status" {
+			m.raiseIfBlocked(mp) // already blinking: just refresh the reason (e.g. next question)
+			return
+		}
+		wait := blockedDebounce
+		if root.Kind == "auth" {
+			wait = authBlockedDebounce
+		}
+		mp.mu.Lock()
+		mp.blockTimer = m.after(wait, func() { m.raiseIfBlocked(mp) })
+		mp.mu.Unlock()
+	case root != nil:
+		if publishable && old == dsa.PriorityAwaitingDecision {
+			m.setAttnSource(mp, "", false)
+			m.publishUrgency(mp, dsa.PriorityRunning, "")
+		}
+	case notify != "":
+		if publishable && old > dsa.PriorityAwaitingDecision {
+			reason := "terminal bell"
+			if notify != "bell" {
+				reason = "notification: " + notify
+			}
+			m.setAttnSource(mp, "signal", true)
+			m.publishUrgency(mp, dsa.PriorityAwaitingDecision, reason)
+		}
+	}
+}
+
+// raiseIfBlocked raises AWAITING_DECISION if the agent is still blocked and the pill is on the stack.
+// Called when the blocked debounce elapses, and when a pill is promoted to the stack while blocked.
+func (m *Manager) raiseIfBlocked(mp *managedProc) {
+	mp.mu.Lock()
+	mp.blockTimer = nil
+	ok := mp.agentState == "blocked" && mp.stacked && !mp.exited && !mp.dismissed
+	report, app := mp.blockedReport, mp.agentApp
+	old, oldReason := mp.urgency, mp.reason
+	mp.mu.Unlock()
+	if !ok {
+		return
+	}
+	reason := blockedReason(app, &report)
+	if old > dsa.PriorityAwaitingDecision || (old == dsa.PriorityAwaitingDecision && reason != oldReason) {
+		m.setAttnSource(mp, "status", false)
+		m.publishUrgency(mp, dsa.PriorityAwaitingDecision, reason)
+	}
+}
+
+func (m *Manager) setAttnSource(mp *managedProc, source string, hold bool) {
+	mp.mu.Lock()
+	mp.attnSource = source
+	mp.attnHold = hold
+	mp.mu.Unlock()
+}
+
+// blockedReason is the pill's attention reason for an OSC 7501 blocked report.
+func blockedReason(app string, r *statusReport) string {
+	who := map[string]string{"claude-code": "Claude Code", "antigravity": "Antigravity"}[app]
+	if who == "" {
+		who = "Agent"
+	}
+	what := map[string]string{"permission": "needs permission", "question": "has a question", "auth": "needs sign-in"}[r.Kind]
+	if what == "" {
+		what = "is waiting for you"
+	}
+	if r.Msg != "" {
+		return who + " " + what + ": " + r.Msg
+	}
+	return who + " " + what
 }
 
 func (m *Manager) recordHistory(cmd string) {
@@ -718,6 +1067,7 @@ func (m *Manager) recordHistory(cmd string) {
 }
 
 func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Duration) {
+	mp.capture.close()
 	mp.mu.Lock()
 	mp.exited = true
 	mp.exitCode = exitCode
@@ -771,6 +1121,7 @@ func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Durati
 		if exitCode != 0 {
 			emit("pty:output", OutputPayload{
 				TargetID: "main",
+				SourceID: mp.id,
 				Data:     fmt.Sprintf("\r\n\x1b[31m[exited with code %d]\x1b[0m\r\n", exitCode),
 			})
 		}
@@ -809,6 +1160,7 @@ func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Durati
 		mp.reason = fmt.Sprintf("exited with code %d", exitCode)
 	}
 	mp.mu.Unlock()
+	m.syncTaskbarAttention(false) // an exiting pill no longer waits on the user (stops the flash if it was the last)
 
 	_ = m.ProcessStack.Update(mp.id, func(p *dsa.ProcessInfo) {
 		p.Status = status
@@ -853,28 +1205,20 @@ func (m *Manager) SendInput(targetID, data string) error {
 	}
 	mp.mu.Lock()
 	sess := mp.session
-	clearDecision := targetID != "main" && mp.urgency == dsa.PriorityAwaitingDecision && strings.ContainsAny(data, "\r\n")
+	// FR-6 clearing: any input answers a heuristic prompt. OSC 7501 attention follows the agent's own
+	// reports instead, so moving through a picker doesn't stop the blink while it is still blocked.
+	if data != "" {
+		mp.lastInputAt = m.now()
+		mp.capture.key(len(data)) // capture mode only: that a key was sent, never its content
+	}
+	clearDecision := targetID != "main" && data != "" && mp.urgency == dsa.PriorityAwaitingDecision && mp.attnSource != "status"
 	if clearDecision {
-		mp.urgency = dsa.PriorityRunning
-		mp.reason = ""
+		mp.attnSource = ""
 	}
 	mp.mu.Unlock()
 
 	if clearDecision {
-		m.AttentionQueue.PushOrUpdate(dsa.AttentionItem{
-			ProcessID: mp.id,
-			Label:     mp.label,
-			Priority:  dsa.PriorityRunning,
-		})
-		if info, ok := m.ProcessStack.Get(mp.id); ok {
-			m.mu.RLock()
-			emit := m.emit
-			m.mu.RUnlock()
-			emit("process:updated", ProcessStatePayload{
-				Process: info,
-				Urgency: dsa.PriorityRunning.String(),
-			})
-		}
+		m.publishUrgency(mp, dsa.PriorityRunning, "")
 	}
 
 	if sess == nil {
@@ -904,6 +1248,7 @@ func (m *Manager) Resize(targetID string, cols, rows int) error {
 	}
 	mp.mu.Lock()
 	sess := mp.session
+	mp.capture.resize(cols, rows)
 	if targetID != "main" {
 		// Suppress ConPTY resize repaint from falsely triggering activity auto-promote (S4)
 		mp.suppressPromoteUntil = time.Now().Add(900 * time.Millisecond)
@@ -1358,4 +1703,29 @@ func isInteractiveInlineCommand(cmd string) bool {
 		}
 	}
 	return false
+}
+
+// restoreSettings loads settings.json (FR-17). Keys missing from an older file keep their defaults
+// (e.g. flashTaskbarOnAttention from a 1.0 settings.json loads as on).
+func restoreSettings(store *workspace.Store) (Settings, bool) {
+	saved := DefaultSettings()
+	if ok, err := store.LoadSettingsJSON(&saved); err != nil || !ok {
+		return Settings{}, false
+	}
+	if saved.AutoStackTimeoutMs <= 0 {
+		saved.AutoStackTimeoutMs = 1500
+	}
+	if saved.ExitPillMode != ExitPillAutoDismissClean {
+		saved.ExitPillMode = ExitPillPersistent
+	}
+	if saved.WindowBackdrop == "" {
+		saved.WindowBackdrop = BackdropAcrylic
+	}
+	if saved.Theme != ThemeLight && saved.Theme != ThemeDark {
+		saved.Theme = ThemeLight
+	}
+	if len(saved.InstantStackKeywords) == 0 {
+		saved.InstantStackKeywords = DefaultSettings().InstantStackKeywords
+	}
+	return saved, true
 }
