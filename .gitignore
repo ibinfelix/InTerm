@@ -8,7 +8,6 @@
 /build/bin/
 /bin/
 /dist/
-docs/*
 
 # Frontend dependencies & builds
 frontend/node_modules/
@@ -26,3 +25,6 @@ Thumbs.db
 *.swp
 *.swo
 *.log
+
+# Documents
+docs/
