@@ -59,6 +59,24 @@ func AttachJobObject(pid int) (*JobGuard, error) {
 	return &JobGuard{handle: job}, nil
 }
 
+var procIsProcessInJob = windows.NewLazySystemDLL("kernel32.dll").NewProc("IsProcessInJob")
+
+// Contains reports whether pid runs inside this Job Object, i.e. belongs to this session's process tree.
+// FR-22 uses it to identify which pill a control-pipe caller runs in (children inherit the job).
+func (jg *JobGuard) Contains(pid int) bool {
+	if jg == nil || jg.handle == 0 || pid <= 0 {
+		return false
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var in int32
+	r, _, _ := procIsProcessInJob.Call(uintptr(h), uintptr(jg.handle), uintptr(unsafe.Pointer(&in)))
+	return r != 0 && in != 0
+}
+
 // Terminate kills all processes inside the Job Object and closes the handle.
 func (jg *JobGuard) Terminate() error {
 	if jg == nil || jg.handle == 0 {

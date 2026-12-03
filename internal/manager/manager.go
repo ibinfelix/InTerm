@@ -52,6 +52,7 @@ type managedProc struct {
 	blockedReport statusReport // last root OSC 7501 blocked report, for the attention reason
 	lastInputAt   time.Time    // last SendInput to this pill (a BEL right after a keystroke is a reaction, not a request)
 	openView      string       // FR-21: "maximize" when this pill should open in the main pane once stacked
+	ownerID       string       // FR-22: pill that started this one through the control interface ("" = user)
 	capture       *captureSink // debug-only raw output recorder (INTERM_CAPTURE_DIR, S10); nil when disabled
 	signals       termSignalScanner // OSC 7501 / BEL / OSC 9 / OSC 777 scanner (S10, DEV-008); PTY reader only
 	agentStatus   bool              // pill reported OSC 7501 status: its reports are authoritative, heuristics off
@@ -73,6 +74,8 @@ type Manager struct {
 	quitFn       func()
 	backdropFn   func(BackdropMode, ThemeMode)
 	attentionFn  func(flash bool) // FR-6 taskbar flash (S10): true = start flashing, false = stop
+	controlPipe  string                  // FR-22: named pipe address handed to every spawned ConPTY
+	controlStatF func() dsa.ControlStats // FR-22/FR-11: live counters of the control server
 	after        func(time.Duration, func()) stoppable // attention timers; replay tests swap in a virtual clock
 	now          func() time.Time                      // attention clock (time.Now; virtual in replay tests)
 	attnFlashing bool
@@ -350,13 +353,13 @@ func (m *Manager) MatchesInstantStackKeyword(command string) bool {
 
 // ExecuteCommand handles commands submitted from the Blended Pinned Command Dock (FR-2, FR-3, FR-7, FR-11).
 func (m *Manager) ExecuteCommand(command string, forceStack bool) ExecuteResult {
-	return m.executeCommandInternal(command, forceStack, "", "", false, originUser)
+	return m.executeCommandInternal(command, forceStack, "", "", false, originUser, "")
 }
 
 // ExecuteCommandBypassCollision executes a command after user explicitly picks [Run Anyway] (FR-7).
 func (m *Manager) ExecuteCommandBypassCollision(command string, forceStack bool) ExecuteResult {
 	m.CollisionGuard.RecordBypass()
-	return m.executeCommandInternal(command, forceStack, "", "", true, originUser)
+	return m.executeCommandInternal(command, forceStack, "", "", true, originUser, "")
 }
 
 // pillOrigin is why a pill is being created; it decides the FR-21 open view.
@@ -405,14 +408,14 @@ func (m *Manager) GetHighestPriorityProcessID() string {
 	return ""
 }
 
-func (m *Manager) executeCommandInternal(command string, forceStack bool, customLabel string, customCwd string, bypassCollision bool, origin pillOrigin) ExecuteResult {
+func (m *Manager) executeCommandInternal(command string, forceStack bool, customLabel string, customCwd string, bypassCollision bool, origin pillOrigin, owner string) ExecuteResult {
 	trimmed := strings.TrimSpace(command)
 	if trimmed == "" {
 		return ExecuteResult{Started: false}
 	}
 
 	// FR-11 :stats alias toggles Live DSA Inspector modal
-	if strings.EqualFold(trimmed, ":stats") {
+	if origin != originAgent && strings.EqualFold(trimmed, ":stats") {
 		m.mu.RLock()
 		emit := m.emit
 		m.mu.RUnlock()
@@ -421,7 +424,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 	}
 
 	// FR-13 `task <label>` VS Code task runner via TaskDAG
-	if customLabel == "" && len(trimmed) > 5 && strings.EqualFold(trimmed[:5], "task ") {
+	if origin != originAgent && customLabel == "" && len(trimmed) > 5 && strings.EqualFold(trimmed[:5], "task ") {
 		taskLabel := strings.TrimSpace(trimmed[5:])
 		if taskLabel != "" {
 			m.recordHistory(trimmed)
@@ -483,6 +486,9 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 			if existing, ok := m.ProcessStack.Get(match.ExistingProcessID); ok {
 				existingLabel = existing.Label
 			}
+			if origin == originAgent { // FR-22: the agent gets the conflict as an error, the user no toast
+				return ExecuteResult{Started: false, Collision: &match}
+			}
 			emit("collision:detected", map[string]any{
 				"command":       trimmed,
 				"forceStack":    forceStack,
@@ -529,6 +535,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		readyCh:         make(chan struct{}),
 		capture:         newCaptureSink(procID, label),
 		openView:        openViewFor(origin, newPillView, keyword),
+		ownerID:         owner,
 	}
 
 	if !instantStack {
@@ -550,7 +557,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		Cwd:       cwd,
 		Cols:      cols,
 		Rows:      rows,
-		Env:       defaultPillEnv(), // + agent status opt-ins (DEV-008)
+		Env:       m.pillEnvFor(procID), // FR-22 discovery + agent status opt-ins (DEV-008)
 		ShellPath: shellPath,
 		OnChunk: func(data []byte) {
 			m.handleChunk(mp, data)
@@ -602,6 +609,7 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 	}
 	replay := mp.rawReplay.String()
 	openView := mp.openView
+	owner := mp.ownerID
 	mp.mu.Unlock()
 
 	info := dsa.ProcessInfo{
@@ -613,6 +621,7 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 		WorkspaceTag: wsTag,
 		Status:       dsa.ProcessRunning,
 		StartedAt:    time.Now(),
+		OwnerID:      owner,
 	}
 
 	_ = m.ProcessStack.Push(info)
@@ -885,7 +894,15 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput, newOutput bool
 	newReason := oldReason
 	changed := false
 
-	if scan.DetectedPort > 0 && scan.DetectedPort != oldPort {
+	if statusDriven && oldPort > 0 {
+		// An agent TUI (OSC 7501) echoes other pills' URLs, e.g. Vite's "Local: http://127.0.0.1:5173" read
+		// back through FR-22 `output`; it never listens itself. Release a port claimed before it reported.
+		newPort = 0
+		changed = true
+		m.CollisionGuard.ReleasePorts(mp.id)
+		_ = m.ProcessStack.Update(mp.id, func(p *dsa.ProcessInfo) { p.Port = 0 })
+	}
+	if !statusDriven && scan.DetectedPort > 0 && scan.DetectedPort != oldPort {
 		newPort = scan.DetectedPort
 		changed = true
 		mp.signalReady()
@@ -1313,7 +1330,7 @@ func (m *Manager) RestartProcess(processID string) ExecuteResult {
 	m.KillOrDismissProcess(processID)
 	// Always remove the old pill before spawning the replacement cleanly
 	m.DismissProcess(processID)
-	return m.executeCommandInternal(info.Command, true, info.Label, info.Cwd, true, originRestart)
+	return m.executeCommandInternal(info.Command, true, info.Label, info.Cwd, true, originRestart, info.OwnerID) // a restarted agent pill stays the agent's
 }
 
 // KillOrDismissProcess implements FR-5 & FR-9 (Alt+K / ×):
@@ -1508,6 +1525,7 @@ func (m *Manager) GetDSAStats() dsa.AllDSAStats {
 		TotalRingBufferEvicted: totalEvicted,
 		CollisionGuard:         m.CollisionGuard.Stats(),
 		TaskDAG:                m.TaskDAG.Stats(),
+		Control:                m.controlStats(),
 	}
 }
 

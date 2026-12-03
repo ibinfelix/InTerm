@@ -20,6 +20,7 @@ export interface ProcessInfo {
   port?: number;
   startedAt: string;
   endedAt?: string;
+  ownerId?: string; // FR-22: the pill whose agent started this one ("" / absent = the user)
 }
 
 export interface ProcessStatePayload {
@@ -151,6 +152,13 @@ export interface AllDSAStats {
     totalDeletes: number;
     totalLookups: number;
     totalPromotions: number;
+    agentOwnedCount: number;
+  };
+  control: {
+    listening: boolean;
+    connections: number;
+    calls: number;
+    denied: number;
   };
   attentionQueue: {
     size: number;

@@ -31,6 +31,7 @@ type Session struct {
 	job     *JobGuard
 	batcher *Batcher
 	pid     int
+	created uint64 // root process creation time, for FR-22 ancestry matching (DEV-010)
 	cwd     string
 	closed  bool
 	doneCh  chan struct{}
@@ -92,6 +93,7 @@ func StartSession(opts SessionOptions) (*Session, error) {
 		job:     job,
 		batcher: batcher,
 		pid:     pid,
+		created: processCreated(pid),
 		cwd:     cwd,
 		doneCh:  make(chan struct{}),
 	}
@@ -190,6 +192,20 @@ func (s *Session) Kill() error {
 	}
 	<-s.doneCh
 	return errKill
+}
+
+// ContainsPID reports whether pid belongs to this session's process tree (its FR-9 Job Object).
+func (s *Session) ContainsPID(pid int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.job.Contains(pid)
+}
+
+// IsRoot reports whether ref is this session's root process (same PID and creation time) while it runs.
+func (s *Session) IsRoot(ref ProcRef) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.closed && s.created != 0 && ref.PID == s.pid && ref.Created == s.created
 }
 
 // PID returns the OS process ID of the spawned ConPTY child process.

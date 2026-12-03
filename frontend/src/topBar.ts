@@ -78,6 +78,15 @@ export class TopBar {
     this.items.set(id, payload);
     this.reconcile(isNew);
 
+    // FR-21/FR-22: agent-started pills never take over the screen; they announce themselves with a blink
+    if (isNew && payload.process.ownerId) {
+      const el = this.pillEls.get(id);
+      if (el) {
+        window.setTimeout(() => el.classList.add("pill-agent-arrived"), 240); // after the 220 ms enter animation
+        window.setTimeout(() => el.classList.remove("pill-agent-arrived"), 240 + 1300);
+      }
+    }
+
     if (payload.autoDismissSec && payload.autoDismissSec > 0) {
       window.setTimeout(() => {
         this.pillEls.get(id)?.classList.add("fading-out");
@@ -223,6 +232,7 @@ export class TopBar {
       <span class="pill-tag hidden" data-role="ws"></span>
       <span class="pill-label" data-role="label"></span>
       <span class="pill-port hidden" data-role="port"></span>
+      <span class="pill-agent hidden" data-role="agent">agent</span>
       <span class="pill-elapsed" data-role="elapsed"></span>
       <span class="pill-quick-actions">
         <button class="pill-action-btn" data-action="restart" title="Restart (Ctrl+Shift+R)">↻</button>
@@ -369,6 +379,18 @@ export class TopBar {
     const elapsedEl = pill.querySelector<HTMLElement>('[data-role="elapsed"]');
     if (elapsedEl) {
       elapsedEl.textContent = formatElapsed(p.startedAt, p.endedAt);
+    }
+
+    // FR-22: agent-owned pills carry an "agent" badge naming the pill whose agent started them
+    const agentEl = pill.querySelector<HTMLElement>('[data-role="agent"]');
+    if (agentEl) {
+      agentEl.classList.toggle("hidden", !p.ownerId);
+      if (p.ownerId) {
+        const owner = this.items.get(p.ownerId)?.process;
+        const ownerName = owner ? `${owner.label || owner.command} (${p.ownerId})` : p.ownerId;
+        agentEl.title = `Started by the agent in ${ownerName}`;
+        agentEl.textContent = owner ? `agent · ${owner.label || owner.command}` : "agent";
+      }
     }
 
     const killBtn = pill.querySelector<HTMLButtonElement>('[data-action="kill"]');

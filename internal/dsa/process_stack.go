@@ -28,6 +28,9 @@ type ProcessInfo struct {
 	Port         int           `json:"port,omitempty"`
 	StartedAt    time.Time     `json:"startedAt"`
 	EndedAt      *time.Time    `json:"endedAt,omitempty"`
+	// OwnerID is the pill that started this one through the FR-22 control interface ("" = the user).
+	// Always serialized, so agents see an explicit "" for user-owned pills.
+	OwnerID string `json:"ownerId"`
 }
 
 // ProcessStackStats exposes live read-only instrumentation metrics for FR-11.
@@ -39,6 +42,7 @@ type ProcessStackStats struct {
 	TotalDeletes    uint64   `json:"totalDeletes"`
 	TotalLookups    uint64   `json:"totalLookups"`
 	TotalPromotions uint64   `json:"totalPromotions"`
+	AgentOwnedCount int      `json:"agentOwnedCount"` // pills started by an agent (FR-22)
 }
 
 var (
@@ -358,10 +362,15 @@ func (ps *ProcessStack) Stats() ProcessStackStats {
 	defer ps.mu.RUnlock()
 
 	order := make([]string, 0, ps.count)
+	owned := 0
 	for curr := ps.head; curr != nil; curr = curr.next {
 		order = append(order, curr.info.ID)
+		if curr.info.OwnerID != "" {
+			owned++
+		}
 	}
 	return ProcessStackStats{
+		AgentOwnedCount: owned,
 		ActiveCount:     ps.count,
 		RunningCount:    ps.running,
 		TraversalOrder:  order,

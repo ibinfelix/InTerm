@@ -308,7 +308,7 @@ InTerm.exe  internal/control/ server → Manager (ProcessStack, RingBuffer, Coll
 | **Sprint 9** | M6A | Dev build/relaunch tasks (`BL-008`), app & taskbar icon (`BL-004`) | `Done` | [x] | Working tree |
 | **Sprint 10** | M6A | Agent attention detection + blinking pill (`BL-005`, FR-6, `DEV-008`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 11** | M6A | Maximize → main pane (`BL-001`), auto-maximize (`BL-007`), stack-bar fades (`BL-002`) | `Done` | [x] | 2026-12-03 |
-| **Sprint 12** | M6B | Named-pipe control server, ownership rules, `intermctl` (`BL-006`, FR-22) | `Planned` | [ ] | — |
+| **Sprint 12** | M6B | Named-pipe control server, ownership rules, `intermctl` (`BL-006`, FR-22, `DEV-010`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 13** | M6B | MCP server, agent instructions, Claude Code attention hook (`BL-006`, `BL-005`) | `Planned` | [ ] | — |
 | **Sprint 14** | M6C | UI design rework (`BL-003`), always last | `Planned` | [ ] | — |
 

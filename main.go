@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"interm/internal/control"
 	"interm/internal/manager"
 )
 
@@ -36,6 +37,15 @@ func main() {
 		log.Fatalf("failed to initialize InTerm manager: %v", err)
 	}
 
+	// FR-22 (S12): agent control pipe. Started before any command runs so every pill inherits INTERM_PIPE.
+	// InTerm keeps working without it; pills then simply get no pipe address.
+	ctl := control.NewServer(mgr)
+	if err := ctl.Start(); err != nil {
+		log.Printf("agent control interface disabled: %v", err)
+	} else {
+		mgr.SetControlServer(ctl.Name(), ctl.Stats)
+	}
+
 	distFS, err := fs.Sub(embeddedAssets, "frontend/dist")
 	if err != nil {
 		log.Fatalf("failed to load embedded frontend assets: %v", err)
@@ -52,6 +62,7 @@ func main() {
 			Handler: application.AssetFileServerFS(distFS),
 		},
 		OnShutdown: func() {
+			_ = ctl.Close()
 			mgr.Shutdown()
 		},
 	})

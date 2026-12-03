@@ -5,7 +5,7 @@
 The **latest SRS revision** in `docs/` (`docs/SRS_Interm_v2.x.md`, currently **`v2.2`**, approved 2026-12-03) is the authoritative specification for **InTerm**. Older revisions are frozen history.
 - **Read the latest SRS, `docs/SPRINTS.md`, `CHANGELOG.md`, `docs/DEVIATIONS.md`, and `docs/BACKLOG.md` first** at the start of every session to align on requirements, the active milestone, current progress, approved spec changes, and pending ideas.
 - **Do not invent features** outside the current SRS revision, and do not silently drop or simplify any Functional Requirement (`FR-1` through the highest FR in the current revision).
-- If a requirement is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`** (`DEV-010+`).
+- If a requirement is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`** (`DEV-011+`).
 - **New feature ideas are not deviations.** Add them to `docs/BACKLOG.md` as `BL-xxx` and follow the intake pipeline in §2.
 
 ---
@@ -30,7 +30,7 @@ Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per 
 | Sprint | `Sprint 9` (`S9`) | 1–3 per milestone, each with an Exit Gate. |
 | Fix stage | `FS7` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
 | Requirement | `FR-23` | Added only via an SRS revision. |
-| Deviation | `DEV-010` | Only for genuine divergences from the current SRS. |
+| Deviation | `DEV-011` | Only for genuine divergences from the current SRS. |
 | Backlog | `BL-001` | Unscheduled ideas (`docs/BACKLOG.md`). |
 
 ### Release Workflow
@@ -74,8 +74,8 @@ Maintain `CHANGELOG.md` in the repository root as the cross-session audit trail.
 
 ### Current Status
 - **v1.0.0 released** (tag `v1.0.0` → `79564d6`): Milestones `M1`–`M5` (`FR-1`–`FR-17`) and Fix Stages `FS0`–`FS5`.
-- **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9`–`Sprint 11` (M6A) are done; `Sprint 12` (M6B) is next. `FS6` ships with 1.1.0. `68/68` Go `-race` tests pass across `internal/dsa`, `internal/manager`, `internal/pty`, and `internal/workspace`.
-- Deviations `DEV-001`–`DEV-009` are in `docs/DEVIATIONS.md` (`DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
+- **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9`–`Sprint 12` are done; `Sprint 13` (M6B: MCP, agent instructions, attention hook) is next. `FS6` ships with 1.1.0. `84/84` Go `-race` tests pass across `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
+- Deviations `DEV-001`–`DEV-010` are in `docs/DEVIATIONS.md` (`DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11; `DEV-010`: FR-22 caller identity falls back to process ancestry because pwsh 7 starts native commands outside the pill's job, S12). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
 
 ### Build, Test & Hot-Reload Commands (Windows PowerShell 5.1)
 If `go` is not on `PATH` in a fresh shell session:
@@ -89,11 +89,12 @@ $env:PATH = "C:\Program Files\Go\bin;$env:USERPROFILE\go\bin;$env:PATH"
   ```
 - **Run full Go race test suite:**
   ```powershell
-  go test -v -race -count=1 ./internal/...
+  go test -v -race -count=1 ./internal/... ./cmd/...
   ```
 - **Compile standalone Windows binary (close any running `InTerm.exe` first):**
   ```powershell
   go build -ldflags="-s -w -H windowsgui" -o build\bin\InTerm.exe .
+  go build -ldflags="-s -w" -o build\bin\intermctl.exe ./cmd/intermctl   # FR-22 CLI; ships next to InTerm.exe (console subsystem)
   ```
 - **Dev loop (preferred for iteration, `BL-008`):** `scripts/dev.ps1` builds and relaunches a separate `build\bin\InTerm.dev.exe`. It never touches a running stable `InTerm.exe`. Use it after code changes, from VS Code (`InTerm: …` tasks in `.vscode/tasks.json`) or directly:
   ```powershell

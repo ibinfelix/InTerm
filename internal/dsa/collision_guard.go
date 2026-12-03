@@ -157,6 +157,19 @@ func (cg *CollisionGuard) UnregisterProcess(processID string) {
 	}
 }
 
+// ReleasePorts drops every port registered to processID but keeps its command key, e.g. when a port was
+// attributed to a process that doesn't actually listen on it.
+func (cg *CollisionGuard) ReleasePorts(processID string) {
+	cg.mu.Lock()
+	defer cg.mu.Unlock()
+	for port := range cg.procToPorts[processID] {
+		if cg.portToProc[port] == processID {
+			delete(cg.portToProc, port)
+		}
+	}
+	delete(cg.procToPorts, processID)
+}
+
 // RecordBypass adjusts telemetry when a user explicitly chooses [Run Anyway] on a collision toast.
 func (cg *CollisionGuard) RecordBypass() {
 	cg.mu.Lock()

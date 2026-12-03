@@ -10,4 +10,13 @@ type AllDSAStats struct {
 	TotalRingBufferEvicted uint64                     `json:"totalRingBufferEvicted"`
 	CollisionGuard         CollisionGuardStats        `json:"collisionGuard"`
 	TaskDAG                TaskDAGStats               `json:"taskDag"`
+	Control                ControlStats               `json:"control"`
+}
+
+// ControlStats instruments the FR-22 agent control interface for the FR-11 Inspector.
+type ControlStats struct {
+	Listening   bool   `json:"listening"`
+	Connections uint64 `json:"connections"`
+	Calls       uint64 `json:"calls"`
+	Denied      uint64 `json:"denied"`
 }

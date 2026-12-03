@@ -3,6 +3,7 @@ package pty
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"testing"
 	"time"
 
@@ -14,8 +15,23 @@ const helperEnv = "INTERM_PTY_TEST_HELPER"
 
 // TestMain unpacks the bundled ConPTY into a temp dir so tests never touch %LOCALAPPDATA%\InTerm.
 func TestMain(m *testing.M) {
-	if os.Getenv(helperEnv) == "vt-input-echo" {
+	switch os.Getenv(helperEnv) {
+	case "vt-input-echo":
 		runVTInputEchoHelper()
+		os.Exit(0)
+	case "spawn-child": // FR-22 job test: start a grandchild of the session and report its PID
+		exe, _ := os.Executable()
+		child := exec.Command(exe, "-test.run=^$")
+		child.Env = append(os.Environ(), helperEnv+"=sleep")
+		if err := child.Start(); err != nil {
+			fmt.Printf("SPAWNERR %v\r\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("CHILD %d\r\n", child.Process.Pid)
+		_ = child.Wait()
+		os.Exit(0)
+	case "sleep":
+		time.Sleep(15 * time.Second)
 		os.Exit(0)
 	}
 	dir, err := os.MkdirTemp("", "interm-conpty-*")

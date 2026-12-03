@@ -106,6 +106,10 @@ function Build-Go {
   Push-Location $Root
   try {
     Invoke-Native "Go build" { go build -ldflags="-H windowsgui" -o $Exe . }
+    # FR-22: intermctl.exe next to the exe; InTerm puts this folder on every pill's PATH
+    $Ctl = Join-Path (Split-Path $Exe) "intermctl.exe"
+    Write-Step "Building $Ctl"
+    Invoke-Native "intermctl build" { go build -o $Ctl ./cmd/intermctl }
   } finally { Pop-Location }
 }
 

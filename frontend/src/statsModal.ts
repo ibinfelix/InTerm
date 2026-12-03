@@ -77,6 +77,7 @@ export class StatsModal {
               <div class="dsa-kv"><span>Active / Running</span><code data-stat="ps-active">…</code></div>
               <div class="dsa-kv"><span>Traversal Order</span><code data-stat="ps-order">…</code></div>
               <div class="dsa-kv"><span>Inserts / Deletes / Lookups</span><code data-stat="ps-ops">…</code></div>
+              <div class="dsa-kv"><span>Agent Pills · Control Calls / Denied</span><code data-stat="ps-agent">…</code></div>
             </div>
 
             <div class="dsa-card">
@@ -188,6 +189,13 @@ export class StatsModal {
     this.setField("ps-active", `${s.processStack.activeCount} / ${s.processStack.runningCount}`);
     this.setField("ps-order", traversal, true);
     this.setField("ps-ops", `${s.processStack.totalInserts} / ${s.processStack.totalDeletes} / ${s.processStack.totalLookups}`);
+    const ctl = s.control;
+    this.setField(
+      "ps-agent",
+      ctl?.listening
+        ? `${s.processStack.agentOwnedCount ?? 0} · ${ctl.calls} / ${ctl.denied} (${ctl.connections} conns)`
+        : `${s.processStack.agentOwnedCount ?? 0} · pipe offline`,
+    );
 
     this.setField("aq-size", String(s.attentionQueue.size));
     this.setField("aq-top", topAttention, true);

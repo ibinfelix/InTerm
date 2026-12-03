@@ -70,3 +70,21 @@ func TestCollisionGuardConcurrency(t *testing.T) {
 		t.Fatalf("expected empty guard after cleanup, got %+v", s)
 	}
 }
+
+func TestCollisionGuardReleasePortsKeepsCommand(t *testing.T) {
+	cg := NewCollisionGuard()
+	cg.RegisterCommand("p1", `C:\src`, "claude")
+	cg.RegisterPort("p1", 5173)
+	cg.RegisterPort("p2", 8080)
+	cg.ReleasePorts("p1")
+	if _, conflict := cg.CheckPort(5173, ""); conflict {
+		t.Fatal("released port must be free")
+	}
+	if _, conflict := cg.CheckPort(8080, ""); !conflict {
+		t.Fatal("other processes' ports must stay registered")
+	}
+	if _, conflict := cg.CheckCommand(`C:\src`, "claude"); !conflict {
+		t.Fatal("ReleasePorts must keep the command key")
+	}
+	cg.ReleasePorts("nobody") // no-op
+}

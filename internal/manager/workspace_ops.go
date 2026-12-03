@@ -249,7 +249,7 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 				if cwd == "" {
 					cwd = wsRoot
 				}
-				res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false, batch.next())
+				res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false, batch.next(), "")
 				if res.Started {
 					launchedAny = true
 				}
@@ -332,7 +332,7 @@ func (m *Manager) runPrereqTaskWithBarrier(label, wsRoot string, hasDependents b
 		cwd = wsRoot
 	}
 
-	res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false, batch.next())
+	res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false, batch.next(), "")
 	if !res.Started {
 		if res.Collision != nil {
 			// Prerequisite service (e.g., DB) is ALREADY running in another pill -> treat as ready!
@@ -390,7 +390,7 @@ func (m *Manager) launchTargetTask(task dsa.TaskNode, wsRoot string, forceStack 
 		cwd = wsRoot
 	}
 	stackImmediately := forceStack || task.IsBackground
-	return m.executeCommandInternal(cmd, stackImmediately, "task: "+task.Label, cwd, false, batch.next())
+	return m.executeCommandInternal(cmd, stackImmediately, "task: "+task.Label, cwd, false, batch.next(), "")
 }
 
 func (m *Manager) runTaskBlocking(label, wsRoot, shellPath string, cols, rows int, emit EventEmitter) int {
@@ -418,6 +418,7 @@ func (m *Manager) runTaskBlocking(label, wsRoot, shellPath string, cols, rows in
 		Cwd:       cwd,
 		Cols:      cols,
 		Rows:      rows,
+		Env:       m.pillEnvFor(""), // FR-22 discovery (a prerequisite run has no pill of its own)
 		ShellPath: shellPath,
 		OnChunk: func(data []byte) {
 			emit("pty:output", OutputPayload{
