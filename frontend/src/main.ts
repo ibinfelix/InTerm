@@ -209,8 +209,8 @@ async function bootstrap(): Promise<void> {
   let drawer: GlassDrawer;
   let topBar: TopBar;
 
-  // Clicking an already-open pill toggles the drawer closed (FS1)
-  const focusProcess = (processId: string, allowToggle = true) => {
+  // Clicking an already-open pill toggles the drawer (or its main-pane takeover) closed (FS1, FR-20)
+  const focusProcess = (processId: string, allowToggle = true, maximize?: boolean) => {
     if (allowToggle && drawer.isOpen() && drawer.getActiveId() === processId) {
       drawer.close();
       return;
@@ -218,14 +218,15 @@ async function bootstrap(): Promise<void> {
     const payload = topBar.get(processId);
     if (!payload) return;
     topBar.setActive(processId);
-    drawer.open(payload);
+    drawer.open(payload, maximize);
   };
 
   const restartProcess = async (processId: string) => {
     const wasOpen = drawer.getActiveId() === processId;
+    const wasMaximized = wasOpen && drawer.isMaximized();
     const res = await api.restartProcess(processId);
     if (wasOpen && res?.processId) {
-      window.setTimeout(() => focusProcess(res.processId!, false), 80);
+      window.setTimeout(() => focusProcess(res.processId!, false, wasMaximized), 80);
     }
   };
 
@@ -236,10 +237,20 @@ async function bootstrap(): Promise<void> {
     await api.killOrDismissProcess(processId);
   };
 
+  // Closing a modal/popover returns focus to whatever owns the main pane: focusing the dock would end a
+  // pill's main-pane takeover (FR-20), so a maximized pill gets its terminal focus back instead.
+  const refocusAfterOverlay = () => {
+    if (drawer.isMaximized()) {
+      pool.focusMounted();
+    } else {
+      dock.focus();
+    }
+  };
+
   // Blended Pinned Command Dock with `@` output tagging, path autofill, and CommandTrie (FR-2, FR-8, FS1, S5)
   const dock = new CommandDock({
     onFocus: () => {
-      // S5: Focusing the main prompt dock while a pill is maximized hides the pill curtain
+      // S5/FR-20: focusing the main prompt dock while a pill owns the main pane restores the main terminal
       if (drawer.isOpen() && drawer.isMaximized()) {
         drawer.close();
       }
@@ -282,6 +293,7 @@ async function bootstrap(): Promise<void> {
 
   topBar = new TopBar({
     onFocus: (id) => focusProcess(id, true),
+    onMaximize: (id) => focusProcess(id, false, true),
     onRestart: (id) => void restartProcess(id),
     onKillOrDismiss: (id) => void killOrDismissProcess(id),
     onReorder: (sourceId, targetId, after) => void api.reorderProcess(sourceId, targetId, after),
@@ -299,7 +311,7 @@ async function bootstrap(): Promise<void> {
   // Live DSA Inspector Modal (FR-11: Ctrl+Shift+I or :stats)
   const statsModal = new StatsModal(
     () => api.getDSAStats(),
-    () => dock.focus(),
+    () => refocusAfterOverlay(),
   );
 
   // Essential Options & Settings Menu (FR-17: Ctrl+, or Ctrl+Shift+W)
@@ -311,6 +323,7 @@ async function bootstrap(): Promise<void> {
       windowBackdrop: "acrylic",
       theme: "light",
       flashTaskbarOnAttention: true,
+      newPillView: "maximize",
     },
     {
       onSwitchWorkspace: (path) => api.switchWorkspace(path),
@@ -321,7 +334,7 @@ async function bootstrap(): Promise<void> {
       onRemoveWorkspace: (path) => api.removeWorkspace(path),
       onUpdateSettings: (next) => api.updateSettings(next),
       onOpenDSAInspector: () => statsModal.open(),
-      onClose: () => dock.focus(),
+      onClose: () => refocusAfterOverlay(),
     },
   );
 
@@ -402,7 +415,7 @@ async function bootstrap(): Promise<void> {
 
     document.getElementById("exit-cancel")?.addEventListener("click", () => {
       exitModal.classList.add("hidden");
-      dock.focus();
+      refocusAfterOverlay();
     });
     document.getElementById("exit-kill-all")?.addEventListener("click", () => {
       void api.killAllAndExit();
@@ -419,7 +432,7 @@ async function bootstrap(): Promise<void> {
         if (!exitModal.classList.contains("hidden")) {
           e.preventDefault();
           exitModal.classList.add("hidden");
-          dock.focus();
+          refocusAfterOverlay();
           return;
         }
         if (optionsMenu.isOpen()) {
@@ -435,20 +448,20 @@ async function bootstrap(): Promise<void> {
         if (workspaceBar.isAnyPopoverOpen()) {
           e.preventDefault();
           workspaceBar.closeAllPopovers();
-          dock.focus();
+          refocusAfterOverlay();
           return;
         }
         if (!collisionToast.classList.contains("hidden")) {
           e.preventDefault();
           hideCollisionToast();
-          dock.focus();
+          refocusAfterOverlay();
           return;
         }
         if (drawer.isOpen()) {
           // S5: If focus is inside the pill's interactive xterm.js terminal, let plain `Esc` pass
           // straight through to the CLI / AI agent (e.g. Claude, vim). Use `Shift+Esc` to hide drawer.
           const activeEl = document.activeElement as HTMLElement | null;
-          const focusedInsideDrawerTerm = Boolean(activeEl?.closest("#drawer-terminal-host"));
+          const focusedInsideDrawerTerm = Boolean(activeEl?.closest("#drawer-terminal-host, #takeover-terminal-host"));
           if (focusedInsideDrawerTerm && !e.shiftKey) {
             return;
           }
@@ -619,6 +632,15 @@ async function bootstrap(): Promise<void> {
     }
     pool.ensure(payload.process.id, payload.initialReplay);
     topBar.upsert(payload);
+    // FR-21 New-Pill View: the backend decides which new pills open in the main pane (never restored,
+    // later task-batch or agent pills). A promoted foreground command keeps its output visually in place.
+    if (payload.openView === "maximize") {
+      const added = topBar.get(payload.process.id);
+      if (added) {
+        topBar.setActive(payload.process.id);
+        drawer.open(added, true);
+      }
+    }
   });
 
   api.on<ProcessStatePayload>("process:updated", (payload) => {

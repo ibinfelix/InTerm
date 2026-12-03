@@ -43,7 +43,20 @@ type Settings struct {
 	// FlashTaskbarOnAttention flashes the taskbar button while a pill awaits a decision and InTerm is not
 	// focused (FR-6, S10). Missing from pre-1.1 settings.json: loads as the default (on).
 	FlashTaskbarOnAttention bool `json:"flashTaskbarOnAttention"`
+	// NewPillView decides whether new pills open maximized in the main pane (FR-21, S11).
+	NewPillView NewPillView `json:"newPillView"`
 }
+
+// NewPillView is the FR-21 setting: "maximize" (default) or "minimized".
+type NewPillView string
+
+const (
+	NewPillMaximize  NewPillView = "maximize"
+	NewPillMinimized NewPillView = "minimized"
+)
+
+// OpenView tells the frontend how to present a newly added pill (FR-21).
+const OpenViewMaximize = "maximize"
 
 // DefaultSettings returns the SRS-specified defaults (with Light bright-glass default per S4).
 func DefaultSettings() Settings {
@@ -61,6 +74,7 @@ func DefaultSettings() Settings {
 		WindowBackdrop:          BackdropAcrylic,
 		Theme:                   ThemeLight,
 		FlashTaskbarOnAttention: true,
+		NewPillView:             NewPillMaximize,
 	}
 }
 
@@ -85,6 +99,7 @@ type ProcessStatePayload struct {
 	UrgencyReason    string          `json:"urgencyReason,omitempty"`
 	InitialReplay    string          `json:"initialReplay,omitempty"`
 	PromotedFromMain bool            `json:"promotedFromMain,omitempty"`
+	OpenView         string          `json:"openView,omitempty"` // "maximize": open in the main pane (FR-21)
 	AutoDismissSec   int             `json:"autoDismissSec,omitempty"`
 }
 

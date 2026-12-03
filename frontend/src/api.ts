@@ -29,6 +29,7 @@ export interface ProcessStatePayload {
   initialReplay?: string;
   autoDismissSec?: number;
   promotedFromMain?: boolean;
+  openView?: "maximize"; // FR-21: open this new pill in the main pane
 }
 
 export interface Settings {
@@ -38,6 +39,7 @@ export interface Settings {
   windowBackdrop: "acrylic" | "mica" | "solid";
   theme: "light" | "dark";
   flashTaskbarOnAttention: boolean;
+  newPillView: "maximize" | "minimized"; // FR-21
 }
 
 export interface WorkspaceInfo {

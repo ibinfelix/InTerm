@@ -156,7 +156,9 @@ flowchart LR
    - **`maximize` (default):** every new pill the user creates opens maximized in the main pane. This covers `Ctrl+Enter`, instant-stack keywords, `promotedFromMain` timer promotions (output stays visually in place), and single task launches.
    - **`minimized`:** new pills stay in the stack bar, **except** commands matching the user's Instant-Stack Keywords list (e.g. `claude`, `npm run dev`). Those still open maximized.
    - **Never auto-maximized, in either mode:** pills restored at startup, extra children of a `TaskDAG` batch (only the first pill of the batch maximizes), and **pills started by AI agents** through FR-22. Agent pills appear in the stack bar with a brief blink so the user's view of the agent isn't interrupted.
-   - **Focus *(assumption, confirm at sprint start)*:** the maximized pill takes keyboard focus because it owns the main frame. Clicking or typing in the dock restores the main terminal.
+   - **Focus (confirmed 2026-12-03):** the maximized pill takes keyboard focus because it owns the main frame. Clicking or typing in the dock restores the main terminal. Closing a modal or popover (Options, Inspector, exit dialog, collision toast) returns focus to the maximized pill instead of the dock.
+   - **Minimize (confirmed 2026-12-03):** the Minimize control, `Shift+Esc` and clicking the pill all do the same thing: hide the pill and restore the main terminal. Switching pills (`Ctrl+Tab`, `Ctrl+1..9`) while maximized keeps the main-pane view.
+   - **Agent-pill blink (confirmed 2026-12-03):** deferred to Sprint 12 with FR-22. S11 already reserves an agent origin that never auto-maximizes.
 3. **Stack-bar edge fades** (`BL-002`; `topBar.ts`, `glass.css`): a `mask-image` linear gradient on `.process-pills`, driven by `.fade-left` / `.fade-right` classes. Recompute on `scroll`, `ResizeObserver`, pill add/remove and reorder:
    - left fade when `scrollLeft > 0`
    - right fade when `scrollLeft + clientWidth < scrollWidth - 1`
@@ -305,7 +307,7 @@ InTerm.exe  internal/control/ server → Manager (ProcessStack, RingBuffer, Coll
 | **Docs** | — | v1.x release governance (`AGENTS.md`, `SPRINTS.md`, `BACKLOG.md`, `DEVIATIONS.md`, `v1.0.0` tag) | `Done` | [x] | Working tree |
 | **Sprint 9** | M6A | Dev build/relaunch tasks (`BL-008`), app & taskbar icon (`BL-004`) | `Done` | [x] | Working tree |
 | **Sprint 10** | M6A | Agent attention detection + blinking pill (`BL-005`, FR-6, `DEV-008`) | `Done` | [x] | 2026-12-03 |
-| **Sprint 11** | M6A | Maximize → main pane (`BL-001`), auto-maximize (`BL-007`), stack-bar fades (`BL-002`) | `Planned` | [ ] | — |
+| **Sprint 11** | M6A | Maximize → main pane (`BL-001`), auto-maximize (`BL-007`), stack-bar fades (`BL-002`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 12** | M6B | Named-pipe control server, ownership rules, `intermctl` (`BL-006`, FR-22) | `Planned` | [ ] | — |
 | **Sprint 13** | M6B | MCP server, agent instructions, Claude Code attention hook (`BL-006`, `BL-005`) | `Planned` | [ ] | — |
 | **Sprint 14** | M6C | UI design rework (`BL-003`), always last | `Planned` | [ ] | — |

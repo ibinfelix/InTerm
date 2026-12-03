@@ -34,6 +34,24 @@
           <div id="main-terminal-mount" class="terminal-mount"></div>
         </div>
 
+        <!-- FR-20: a maximized pill takes over the Main Output Viewport (main terminal stays alive underneath) -->
+        <section id="pill-takeover" class="pill-takeover hidden" aria-hidden="true">
+          <div class="takeover-header">
+            <div class="drawer-title-group">
+              <span id="takeover-status-dot" class="status-dot"></span>
+              <span id="takeover-label" class="drawer-label"></span>
+              <span id="takeover-port-tag" class="pill-port hidden"></span>
+              <span id="takeover-elapsed" class="drawer-elapsed"></span>
+            </div>
+            <div class="drawer-actions">
+              <button id="takeover-minimize" class="glass-btn" title="Back to Main Terminal (Shift+Esc)">⤡ Minimize</button>
+            </div>
+          </div>
+          <div id="takeover-terminal-host" class="drawer-terminal-host">
+            <div id="takeover-terminal-mount" class="terminal-mount"></div>
+          </div>
+        </section>
+
         <!-- 5. Slide-Down Glass Overlay Drawer (upper 70% of viewport) -->
         <section id="glass-drawer" class="glass-drawer glass-surface hidden" aria-hidden="true">
           <div class="drawer-header">

@@ -103,3 +103,14 @@ All post-Milestone 5 fix stages are labeled consistently as **`FS0`–`FS6`** (d
   5. **`AGY_CLI_OSC7501=on`** is added to every pill's environment (unless the user set it), because Antigravity only reports after a probe answer or with this switch. Claude Code has no such switch.
 - **Reason / Trade-off:** Without OSC 7501, Claude Code and Antigravity emit no BEL/OSC 9/OSC 777 in InTerm, and their full-screen redraws defeat line-based scanning (recorded captures, S10). OSC 7501 is an open standard both agents already implement. The cost is ~1.2 MB of vendored, signed binaries and a different console host for every pill; the fallback keeps InTerm working if the bundle can't load.
 - **Impact:** Verified end to end in S10: with the bundled ConPTY, Claude Code reports `state=idle:app=claude-code` right after its probe, and Antigravity reports with the env switch; on the inbox ConPTY both stay silent. Regression test `TestBundledConptyPassesOSCReplies` fails on the inbox ConPTY and passes on the bundled one. Needs the FR-1–FR-22 regression pass (especially Guardrail 2: StartSentinel, pre-sentinel wipe handling, main-pane sanitization) at the S10 gate and the 1.1.0 Release Gate. No change to `%APPDATA%\InTerm\*.json` formats; `flashTaskbarOnAttention` is additive and defaults to on for older `settings.json`.
+
+## [DEV-009] — Double-Click a Pill to Open It Maximized
+- **Date:** 2026-12-03
+- **Status:** Active
+- **Release:** v1.1.0 (Milestone 6, Sprint 11)
+- **SRS Reference:** SRS v2.2, FR-20 (Maximize = Main-Pane Takeover); §3.2 Top Process Stack Bar
+- **Type:** UX Addition (requested by the developer)
+- **Spec Requirement:** FR-20 maximizes a pill from the drawer control or through FR-21. A single click on a pill opens or closes its drawer.
+- **Actual Implementation:** Double-clicking a pill opens it maximized in the main pane (`dblclick` in `frontend/src/topBar.ts` → `focusProcess(id, false, true)` in `main.ts`). The second click of the double-click is ignored (`ev.detail >= 2`), so it no longer toggles the drawer closed. Double-clicking the pill's ↻ / × buttons does nothing extra. Single click, right-click and drag-reorder are unchanged.
+- **Reason / Trade-off:** Quick access to the main-pane takeover without opening the drawer first. A double-click on an already-maximized pill closes it on the first click and reopens it maximized, so it stays maximized.
+- **Impact:** Frontend only, with no settings or JSON format change. To be folded into FR-20 in the next SRS revision.

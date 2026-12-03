@@ -11,7 +11,8 @@ export interface DrawerCallbacks {
 /**
  * Slide-Down Glass Overlay Drawer (Section 3.2, FR-3, FR-5, S4):
  * - Smoothly slides down over the viewport (default 70%, drag-resizable from bottom edge)
- * - Supports Maximize/Restore to expand a pill process into the full main terminal area
+ * - Maximize = main-pane takeover (FR-20, S11): the pill's persistent xterm.js moves into the Main Output
+ *   Viewport under a slim header; the main terminal is only hidden (never disposed) and keeps its output
  * - Mounts the process's persistent xterm.js instance for direct interactive I/O
  */
 export class GlassDrawer {
@@ -27,6 +28,12 @@ export class GlassDrawer {
   private elapsedEl: HTMLSpanElement;
   private maxBtn: HTMLButtonElement;
   private killBtn: HTMLButtonElement;
+  private takeoverEl: HTMLElement;
+  private takeoverHostEl: HTMLDivElement;
+  private takeoverDotEl: HTMLSpanElement;
+  private takeoverLabelEl: HTMLSpanElement;
+  private takeoverPortEl: HTMLSpanElement;
+  private takeoverElapsedEl: HTMLSpanElement;
 
   private pool: TerminalPool;
   private callbacks: DrawerCallbacks;
@@ -51,8 +58,15 @@ export class GlassDrawer {
     this.elapsedEl = document.getElementById("drawer-elapsed") as HTMLSpanElement;
     this.maxBtn = document.getElementById("drawer-maximize") as HTMLButtonElement;
     this.killBtn = document.getElementById("drawer-kill") as HTMLButtonElement;
+    this.takeoverEl = document.getElementById("pill-takeover") as HTMLElement;
+    this.takeoverHostEl = document.getElementById("takeover-terminal-mount") as HTMLDivElement;
+    this.takeoverDotEl = document.getElementById("takeover-status-dot") as HTMLSpanElement;
+    this.takeoverLabelEl = document.getElementById("takeover-label") as HTMLSpanElement;
+    this.takeoverPortEl = document.getElementById("takeover-port-tag") as HTMLSpanElement;
+    this.takeoverElapsedEl = document.getElementById("takeover-elapsed") as HTMLSpanElement;
 
     this.maxBtn.addEventListener("click", () => this.toggleMaximize());
+    document.getElementById("takeover-minimize")?.addEventListener("click", () => this.close());
     this.headerEl.addEventListener("dblclick", (ev) => {
       if ((ev.target as HTMLElement).closest("button")) return;
       this.toggleMaximize();
@@ -72,18 +86,18 @@ export class GlassDrawer {
 
     this.ticker = window.setInterval(() => {
       if (this.activePayload && this.activePayload.process.status === "RUNNING") {
-        this.elapsedEl.textContent = formatElapsed(
-          this.activePayload.process.startedAt,
-          this.activePayload.process.endedAt,
-        );
+        const elapsed = formatElapsed(this.activePayload.process.startedAt, this.activePayload.process.endedAt);
+        this.elapsedEl.textContent = elapsed;
+        this.takeoverElapsedEl.textContent = elapsed;
       }
     }, 1000);
   }
 
   public isOpen(): boolean {
-    return this.activePayload !== null && this.drawerEl.classList.contains("open");
+    return this.activePayload !== null && (this.maximized || this.drawerEl.classList.contains("open"));
   }
 
+  /** True while the active pill owns the Main Output Viewport (FR-20). */
   public isMaximized(): boolean {
     return this.maximized;
   }
@@ -96,29 +110,35 @@ export class GlassDrawer {
     this.setMaximized(!this.maximized);
   }
 
+  /** Maximize moves the open pill into the main pane; un-maximizing restores the main terminal (FR-20). */
   public setMaximized(max: boolean): void {
-    this.maximized = max;
-    this.drawerEl.classList.toggle("maximized", max);
-    if (!max) {
-      this.drawerEl.style.height = `${this.customHeightPct}%`;
+    if (!this.activePayload) return;
+    if (max && !this.maximized) {
+      this.open(this.activePayload, true);
+    } else if (!max && this.maximized) {
+      this.close();
     }
-    this.maxBtn.textContent = max ? "⤡ Minimize" : "⤢ Maximize";
-    this.maxBtn.title = max ? "Restore drawer size" : "Maximize into Main Terminal";
-
-    window.setTimeout(() => this.pool.fitMounted(), 220);
   }
 
-  public open(payload: ProcessStatePayload): void {
+  /**
+   * Shows a pill. `maximize` picks the main-pane takeover (FR-20/FR-21) or the slide-down drawer; by default a
+   * pill switch (Ctrl+Tab, Ctrl+1..9) keeps the current presentation.
+   */
+  public open(payload: ProcessStatePayload, maximize = this.maximized): void {
     this.activePayload = payload;
     this.updateHeader(payload);
 
-    if (!this.maximized) {
-      this.drawerEl.style.height = `${this.customHeightPct}%`;
+    if (maximize) {
+      this.showTakeover(payload.process.id);
+      return;
     }
+    this.hideTakeover();
 
+    this.drawerEl.style.height = `${this.customHeightPct}%`;
     this.drawerEl.classList.remove("hidden");
     this.drawerEl.setAttribute("aria-hidden", "false");
     requestAnimationFrame(() => {
+      if (this.activePayload?.process.id !== payload.process.id || this.maximized) return;
       this.drawerEl.classList.add("open");
       this.pool.mount(payload.process.id, this.hostEl);
     });
@@ -133,15 +153,31 @@ export class GlassDrawer {
   public close(): void {
     if (!this.activePayload) return;
     this.activePayload = null;
-    if (this.maximized) {
-      this.maximized = false;
-      this.drawerEl.classList.remove("maximized");
-      this.maxBtn.textContent = "⤢ Maximize";
-    }
+    this.hideTakeover();
     this.drawerEl.classList.remove("open");
     this.drawerEl.setAttribute("aria-hidden", "true");
     this.pool.unmountCurrent();
     this.callbacks.onClose();
+  }
+
+  private showTakeover(processId: string): void {
+    this.maximized = true;
+    this.drawerEl.classList.remove("open");
+    this.drawerEl.setAttribute("aria-hidden", "true");
+    this.stageEl.classList.add("takeover");
+    this.takeoverEl.classList.remove("hidden");
+    this.takeoverEl.setAttribute("aria-hidden", "false");
+    // Re-parent the persistent xterm into the main pane; mount() refits it and syncs the PTY size, and the
+    // backend's resize suppression keeps that repaint from counting as FR-19 activity.
+    this.pool.mount(processId, this.takeoverHostEl);
+  }
+
+  private hideTakeover(): void {
+    if (!this.maximized) return;
+    this.maximized = false;
+    this.stageEl.classList.remove("takeover");
+    this.takeoverEl.classList.add("hidden");
+    this.takeoverEl.setAttribute("aria-hidden", "true");
   }
 
   public destroy(): void {
@@ -174,9 +210,6 @@ export class GlassDrawer {
 
     this.resizeHandleEl.addEventListener("pointerdown", (ev: PointerEvent) => {
       ev.preventDefault();
-      if (this.maximized) {
-        this.setMaximized(false);
-      }
       dragging = true;
       this.drawerEl.classList.add("resizing");
       document.body.style.cursor = "ns-resize";
@@ -188,7 +221,9 @@ export class GlassDrawer {
   private updateHeader(payload: ProcessStatePayload): void {
     const p = payload.process;
     this.labelEl.textContent = p.label || p.command;
+    this.takeoverLabelEl.textContent = p.label || p.command;
     this.elapsedEl.textContent = formatElapsed(p.startedAt, p.endedAt);
+    this.takeoverElapsedEl.textContent = this.elapsedEl.textContent;
 
     if (p.workspaceTag) {
       this.wsTagEl.textContent = p.workspaceTag;
@@ -197,11 +232,9 @@ export class GlassDrawer {
       this.wsTagEl.classList.add("hidden");
     }
 
-    if (p.port) {
-      this.portEl.textContent = `:${p.port}`;
-      this.portEl.classList.remove("hidden");
-    } else {
-      this.portEl.classList.add("hidden");
+    for (const el of [this.portEl, this.takeoverPortEl]) {
+      el.textContent = p.port ? `:${p.port}` : "";
+      el.classList.toggle("hidden", !p.port);
     }
 
     this.dotEl.className =
@@ -212,6 +245,7 @@ export class GlassDrawer {
           : payload.urgency === "AWAITING_DECISION"
             ? "status-dot decision"
             : "status-dot";
+    this.takeoverDotEl.className = this.dotEl.className;
 
     this.killBtn.textContent = p.status === "RUNNING" ? "✕ Kill" : "✕ Dismiss";
   }

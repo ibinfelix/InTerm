@@ -2,6 +2,7 @@ import type { ProcessStatePayload } from "./api";
 
 export interface TopBarCallbacks {
   onFocus: (processId: string) => void;
+  onMaximize: (processId: string) => void; // double-click: open in the main pane (FR-20, DEV-009)
   onRestart: (processId: string) => void;
   onKillOrDismiss: (processId: string) => void;
   onReorder: (sourceId: string, targetId: string, after: boolean) => void;
@@ -10,9 +11,10 @@ export interface TopBarCallbacks {
 /**
  * Top Process Stack Bar (Section 3.2, FR-3..FR-6, FS3):
  * - In-place DOM reconciliation (animations play ONLY when new pills enter)
- * - Right-click on any pill immediately kills/dismisses it (FS3)
+ * - Right-click on any pill immediately kills/dismisses it (FS3); double-click opens it maximized (DEV-009)
  * - HTML5 drag-and-drop reordering synced to ProcessStack in O(1) (FS3)
  * - Smooth activity auto-promotion syncing when a background pill outputs data (FS3)
+ * - Edge fades on overflow, only toward a side that has more pills to scroll to (§3.2, BL-002, S11)
  */
 export class TopBar {
   private container: HTMLDivElement;
@@ -23,15 +25,40 @@ export class TopBar {
   private draggingId: string | null = null;
   private callbacks: TopBarCallbacks;
   private ticker: number;
+  private sizeObserver: ResizeObserver;
+  private fadeFrame = 0;
 
   constructor(callbacks: TopBarCallbacks) {
     this.callbacks = callbacks;
     this.container = document.getElementById("process-pills") as HTMLDivElement;
     this.ticker = window.setInterval(() => this.updateElapsedTimers(), 1000);
+
+    // Pills change width (elapsed time, ports, enter/exit animations) without the track resizing, so the
+    // observer watches the track and every pill; scrolling is the other input.
+    this.sizeObserver = new ResizeObserver(() => this.scheduleEdgeFades());
+    this.sizeObserver.observe(this.container);
+    this.container.addEventListener("scroll", () => this.scheduleEdgeFades(), { passive: true });
+  }
+
+  private scheduleEdgeFades(): void {
+    if (this.fadeFrame) return;
+    this.fadeFrame = requestAnimationFrame(() => {
+      this.fadeFrame = 0;
+      this.updateEdgeFades();
+    });
+  }
+
+  /** §3.2: fade a clipped edge only if there are more pills beyond it; no fades without overflow. */
+  private updateEdgeFades(): void {
+    const el = this.container;
+    const overflow = el.scrollWidth > el.clientWidth + 1;
+    this.container.classList.toggle("fade-left", overflow && el.scrollLeft > 0);
+    this.container.classList.toggle("fade-right", overflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
   }
 
   public setAll(list: ProcessStatePayload[]): void {
     this.items.clear();
+    for (const el of this.pillEls.values()) this.sizeObserver.unobserve(el);
     this.pillEls.clear();
     this.order = [];
     this.container.innerHTML = "";
@@ -95,6 +122,7 @@ export class TopBar {
     this.order = this.order.filter((id) => id !== processId);
     const el = this.pillEls.get(processId);
     if (el) {
+      this.sizeObserver.unobserve(el);
       el.remove();
       this.pillEls.delete(processId);
     }
@@ -169,6 +197,7 @@ export class TopBar {
 
       this.patchPillElement(pill, payload, idx, showWorkspaceTags);
     });
+    this.scheduleEdgeFades(); // pills added, removed or reordered
   }
 
   private clearDropIndicators(): void {
@@ -182,6 +211,7 @@ export class TopBar {
     pill.className = animate ? "process-pill pill-entering" : "process-pill";
     pill.dataset.procId = id;
     pill.draggable = true;
+    this.sizeObserver.observe(pill);
 
     if (animate) {
       pill.addEventListener("animationend", () => pill.classList.remove("pill-entering"), { once: true });
@@ -213,7 +243,15 @@ export class TopBar {
         }
         return;
       }
+      // The second click of a double-click must not toggle the drawer closed again; dblclick handles it.
+      if (ev.detail >= 2) return;
       this.callbacks.onFocus(id);
+    });
+
+    // Double click: quick maximize into the main pane (FR-20, DEV-009)
+    pill.addEventListener("dblclick", (ev) => {
+      if ((ev.target as HTMLElement).closest("[data-action]")) return;
+      this.callbacks.onMaximize(id);
     });
 
     // Right click: immediately kill/dismiss pill (FS3)

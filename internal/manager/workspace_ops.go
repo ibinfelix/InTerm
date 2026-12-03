@@ -182,6 +182,7 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 		return ExecuteResult{Started: false, Error: msg}
 	}
 
+	batch := &taskBatch{} // FR-21: only the first pill of this launch may open maximized
 	levels, err := m.TaskDAG.ExecutionLevels(targetLabel)
 	if err != nil {
 		var cycleErr *dsa.CycleError
@@ -248,7 +249,7 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 				if cwd == "" {
 					cwd = wsRoot
 				}
-				res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false)
+				res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false, batch.next())
 				if res.Started {
 					launchedAny = true
 				}
@@ -263,7 +264,7 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 				runWaveSequential := targetTask.DependsOrder == "sequence"
 				if runWaveSequential {
 					for _, depLabel := range wave {
-						if err := m.runPrereqTaskWithBarrier(depLabel, wsRoot, hasRealDependents[depLabel], emit); err != nil {
+						if err := m.runPrereqTaskWithBarrier(depLabel, wsRoot, hasRealDependents[depLabel], emit, batch); err != nil {
 							emit("pty:output", OutputPayload{
 								TargetID: "main",
 								Data:     fmt.Sprintf("\r\n\x1b[31m[TaskDAG Aborted] %s\x1b[0m\r\n", err.Error()),
@@ -283,7 +284,7 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 					wg.Add(1)
 					go func(lbl string) {
 						defer wg.Done()
-						if err := m.runPrereqTaskWithBarrier(lbl, wsRoot, hasRealDependents[lbl], emit); err != nil {
+						if err := m.runPrereqTaskWithBarrier(lbl, wsRoot, hasRealDependents[lbl], emit, batch); err != nil {
 							failMu.Lock()
 							if firstErr == nil {
 								firstErr = err
@@ -304,20 +305,20 @@ func (m *Manager) RunVSCodeTask(label string, forceStack bool) ExecuteResult {
 
 			// All prerequisite waves satisfied -> launch target task (if it defines its own command)
 			if strings.TrimSpace(workspace.FormatTaskCommand(targetTask)) != "" {
-				m.launchTargetTask(targetTask, wsRoot, forceStack || targetTask.DependsOrder == "parallel")
+				m.launchTargetTask(targetTask, wsRoot, forceStack || targetTask.DependsOrder == "parallel", batch)
 			}
 		}()
 
 		return ExecuteResult{Started: true, Stacked: true}
 	}
 
-	return m.launchTargetTask(targetTask, wsRoot, forceStack)
+	return m.launchTargetTask(targetTask, wsRoot, forceStack, batch)
 }
 
 // runPrereqTaskWithBarrier launches a prerequisite task as a Top Bar pill and waits until
 // it either finishes cleanly (finite task) or becomes ready (background daemon task) before
 // allowing downstream dependent tasks to start.
-func (m *Manager) runPrereqTaskWithBarrier(label, wsRoot string, hasDependents bool, emit EventEmitter) error {
+func (m *Manager) runPrereqTaskWithBarrier(label, wsRoot string, hasDependents bool, emit EventEmitter, batch *taskBatch) error {
 	depTask, exists := m.TaskDAG.GetTask(label)
 	if !exists {
 		return fmt.Errorf("prerequisite task %q not found", label)
@@ -331,7 +332,7 @@ func (m *Manager) runPrereqTaskWithBarrier(label, wsRoot string, hasDependents b
 		cwd = wsRoot
 	}
 
-	res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false)
+	res := m.executeCommandInternal(cmd, true, "task: "+depTask.Label, cwd, false, batch.next())
 	if !res.Started {
 		if res.Collision != nil {
 			// Prerequisite service (e.g., DB) is ALREADY running in another pill -> treat as ready!
@@ -379,7 +380,7 @@ func (m *Manager) runPrereqTaskWithBarrier(label, wsRoot string, hasDependents b
 	return nil
 }
 
-func (m *Manager) launchTargetTask(task dsa.TaskNode, wsRoot string, forceStack bool) ExecuteResult {
+func (m *Manager) launchTargetTask(task dsa.TaskNode, wsRoot string, forceStack bool, batch *taskBatch) ExecuteResult {
 	cmd := workspace.FormatTaskCommand(task)
 	if cmd == "" {
 		return ExecuteResult{Started: true}
@@ -389,7 +390,7 @@ func (m *Manager) launchTargetTask(task dsa.TaskNode, wsRoot string, forceStack 
 		cwd = wsRoot
 	}
 	stackImmediately := forceStack || task.IsBackground
-	return m.executeCommandInternal(cmd, stackImmediately, "task: "+task.Label, cwd, false)
+	return m.executeCommandInternal(cmd, stackImmediately, "task: "+task.Label, cwd, false, batch.next())
 }
 
 func (m *Manager) runTaskBlocking(label, wsRoot, shellPath string, cols, rows int, emit EventEmitter) int {

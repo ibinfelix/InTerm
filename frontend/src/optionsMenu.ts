@@ -168,6 +168,17 @@ export class OptionsMenu {
               </select>
             </div>
 
+            <div class="opt-row">
+              <div>
+                <div>New-Pill View</div>
+                <div style="font-size:11px; color:var(--text-muted);">Open new pills in the main pane, or keep them in the Top Bar (Instant-Stack Keywords still open)</div>
+              </div>
+              <select id="opt-new-pill-view" class="opt-select">
+                <option value="maximize">Maximize (Default)</option>
+                <option value="minimized">Minimized</option>
+              </select>
+            </div>
+
             <div class="opt-row" style="flex-direction:column; align-items:stretch; gap:8px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <div>
@@ -274,6 +285,9 @@ export class OptionsMenu {
 
     (document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       void saveNext({ flashTaskbarOnAttention: (e.target as HTMLSelectElement).value === "on" });
+    });
+    (document.getElementById("opt-new-pill-view") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      void saveNext({ newPillView: (e.target as HTMLSelectElement).value === "minimized" ? "minimized" : "maximize" });
     });
 
     const addKeyword = () => {
@@ -403,6 +417,8 @@ export class OptionsMenu {
 
     const flashSel = document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null;
     if (flashSel) flashSel.value = this.settings.flashTaskbarOnAttention === false ? "off" : "on";
+    const viewSel = document.getElementById("opt-new-pill-view") as HTMLSelectElement | null;
+    if (viewSel) viewSel.value = this.settings.newPillView === "minimized" ? "minimized" : "maximize";
 
     const tagsEl = document.getElementById("opt-keywords-tags");
     if (!tagsEl) return;

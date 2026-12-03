@@ -51,6 +51,7 @@ type managedProc struct {
 	blockTimer    stoppable    // pending blockedDebounce check (S10)
 	blockedReport statusReport // last root OSC 7501 blocked report, for the attention reason
 	lastInputAt   time.Time    // last SendInput to this pill (a BEL right after a keystroke is a reaction, not a request)
+	openView      string       // FR-21: "maximize" when this pill should open in the main pane once stacked
 	capture       *captureSink // debug-only raw output recorder (INTERM_CAPTURE_DIR, S10); nil when disabled
 	signals       termSignalScanner // OSC 7501 / BEL / OSC 9 / OSC 777 scanner (S10, DEV-008); PTY reader only
 	agentStatus   bool              // pill reported OSC 7501 status: its reports are authoritative, heuristics off
@@ -305,6 +306,9 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 	if next.Theme != ThemeLight && next.Theme != ThemeDark {
 		next.Theme = ThemeLight
 	}
+	if next.NewPillView != NewPillMinimized {
+		next.NewPillView = NewPillMaximize
+	}
 	m.settings = next
 	emit := m.emit
 	backdropFn := m.backdropFn
@@ -346,13 +350,46 @@ func (m *Manager) MatchesInstantStackKeyword(command string) bool {
 
 // ExecuteCommand handles commands submitted from the Blended Pinned Command Dock (FR-2, FR-3, FR-7, FR-11).
 func (m *Manager) ExecuteCommand(command string, forceStack bool) ExecuteResult {
-	return m.executeCommandInternal(command, forceStack, "", "", false)
+	return m.executeCommandInternal(command, forceStack, "", "", false, originUser)
 }
 
 // ExecuteCommandBypassCollision executes a command after user explicitly picks [Run Anyway] (FR-7).
 func (m *Manager) ExecuteCommandBypassCollision(command string, forceStack bool) ExecuteResult {
 	m.CollisionGuard.RecordBypass()
-	return m.executeCommandInternal(command, forceStack, "", "", true)
+	return m.executeCommandInternal(command, forceStack, "", "", true, originUser)
+}
+
+// pillOrigin is why a pill is being created; it decides the FR-21 open view.
+type pillOrigin int
+
+const (
+	originUser      pillOrigin = iota // typed in the dock (Enter / Ctrl+Enter), Run Anyway, single task launch
+	originTaskFirst                   // the first pill of a TaskDAG launch
+	originTaskChild                   // the second and later pills of the same TaskDAG launch
+	originRestart                     // a restart replaces an existing pill (the frontend restores its view)
+	originAgent                       // started by an AI agent through FR-22 (S12+): never takes over the screen
+)
+
+// taskBatch hands out originTaskFirst once per TaskDAG launch, then originTaskChild.
+type taskBatch struct{ claimed atomic.Bool }
+
+func (b *taskBatch) next() pillOrigin {
+	if b != nil && b.claimed.CompareAndSwap(false, true) {
+		return originTaskFirst
+	}
+	return originTaskChild
+}
+
+// openViewFor applies FR-21: maximize every user-created pill in "maximize" mode; in "minimized" mode only
+// Instant-Stack Keyword commands. Restarts, later pills of a task batch and agent pills never auto-maximize.
+func openViewFor(origin pillOrigin, view NewPillView, keyword bool) string {
+	switch origin {
+	case originUser, originTaskFirst:
+		if view != NewPillMinimized || keyword {
+			return OpenViewMaximize
+		}
+	}
+	return ""
 }
 
 // SearchCommands queries CommandTrie (exact prefix -> fuzzy fallback) for FR-2 & FR-8.
@@ -368,7 +405,7 @@ func (m *Manager) GetHighestPriorityProcessID() string {
 	return ""
 }
 
-func (m *Manager) executeCommandInternal(command string, forceStack bool, customLabel string, customCwd string, bypassCollision bool) ExecuteResult {
+func (m *Manager) executeCommandInternal(command string, forceStack bool, customLabel string, customCwd string, bypassCollision bool, origin pillOrigin) ExecuteResult {
 	trimmed := strings.TrimSpace(command)
 	if trimmed == "" {
 		return ExecuteResult{Started: false}
@@ -404,6 +441,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 	shellPath := m.shell.Path
 	cols, rows := m.cols, m.rows
 	timeoutMs := m.settings.AutoStackTimeoutMs
+	newPillView := m.settings.NewPillView
 	emit := m.emit
 	m.mu.Unlock()
 
@@ -460,7 +498,8 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 
 	m.recordHistory(trimmed)
 
-	instantStack := forceStack || m.MatchesInstantStackKeyword(trimmed)
+	keyword := m.MatchesInstantStackKeyword(trimmed)
+	instantStack := forceStack || keyword
 	inlineOnly := !instantStack && isInlineOnlyCommand(trimmed)
 	interactiveMain := !instantStack && isInteractiveInlineCommand(trimmed)
 	label := customLabel
@@ -489,6 +528,7 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		exitCh:          make(chan int, 1),
 		readyCh:         make(chan struct{}),
 		capture:         newCaptureSink(procID, label),
+		openView:        openViewFor(origin, newPillView, keyword),
 	}
 
 	if !instantStack {
@@ -561,6 +601,7 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 		mp.timer = nil
 	}
 	replay := mp.rawReplay.String()
+	openView := mp.openView
 	mp.mu.Unlock()
 
 	info := dsa.ProcessInfo{
@@ -603,6 +644,7 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 		Urgency:          dsa.PriorityRunning.String(),
 		InitialReplay:    replay,
 		PromotedFromMain: fromTimer,
+		OpenView:         openView,
 	})
 	m.raiseIfBlocked(mp) // an agent that was already blocked before its pill reached the stack (S10)
 }
@@ -1271,7 +1313,7 @@ func (m *Manager) RestartProcess(processID string) ExecuteResult {
 	m.KillOrDismissProcess(processID)
 	// Always remove the old pill before spawning the replacement cleanly
 	m.DismissProcess(processID)
-	return m.executeCommandInternal(info.Command, true, info.Label, info.Cwd, true)
+	return m.executeCommandInternal(info.Command, true, info.Label, info.Cwd, true, originRestart)
 }
 
 // KillOrDismissProcess implements FR-5 & FR-9 (Alt+K / ×):
@@ -1723,6 +1765,9 @@ func restoreSettings(store *workspace.Store) (Settings, bool) {
 	}
 	if saved.Theme != ThemeLight && saved.Theme != ThemeDark {
 		saved.Theme = ThemeLight
+	}
+	if saved.NewPillView != NewPillMinimized {
+		saved.NewPillView = NewPillMaximize
 	}
 	if len(saved.InstantStackKeywords) == 0 {
 		saved.InstantStackKeywords = DefaultSettings().InstantStackKeywords

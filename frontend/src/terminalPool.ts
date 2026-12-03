@@ -243,6 +243,11 @@ export class TerminalPool {
     }
   }
 
+  public focusMounted(): void {
+    if (!this.mountedId) return;
+    this.entries.get(this.mountedId)?.term.focus();
+  }
+
   public dispose(processId: string): void {
     if (this.mountedId === processId) {
       this.unmountCurrent();

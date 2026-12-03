@@ -173,6 +173,23 @@ body[data-backdrop="solid"] {
   min-width: 0;
   overflow-x: auto;
   padding: 4px 0;
+  --pill-fade: 36px;
+}
+
+/* §3.2 stack-bar edge fades (BL-002): topBar.ts toggles these only on a side with more pills to scroll to */
+.process-pills.fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--pill-fade), #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--pill-fade), #000 100%);
+}
+
+.process-pills.fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--pill-fade)), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--pill-fade)), transparent 100%);
+}
+
+.process-pills.fade-left.fade-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--pill-fade), #000 calc(100% - var(--pill-fade)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--pill-fade), #000 calc(100% - var(--pill-fade)), transparent 100%);
 }
 
 /* Individual Process Stack Pill (42px tall) — rich Liquid Glass finish (S5) */
@@ -537,6 +554,49 @@ body[data-backdrop="solid"] {
   height: 0 !important;
 }
 
+/* FR-20 Main-Pane Takeover: a maximized pill owns the Main Output Viewport. The main terminal is only made
+   invisible (same size, still writing) so its PTY is never resized and its scrollback is intact on return. */
+.viewport-stage.takeover #main-terminal-host {
+  visibility: hidden;
+}
+
+.pill-takeover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  background: transparent;
+  animation: takeover-in 160ms var(--motion-curve);
+}
+
+@keyframes takeover-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.takeover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.takeover-header .glass-btn {
+  padding: 4px 10px;
+}
+
+body[data-theme="light"] .takeover-header {
+  border-color: rgba(52, 59, 88, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-takeover { animation: none; }
+}
+
 /* 5. Slide-Down Glass Overlay Drawer (Resizable + Maximizable — S4) */
 .glass-drawer {
   position: absolute;
@@ -572,16 +632,6 @@ body[data-backdrop="solid"] {
   transition: none !important;
 }
 
-.glass-drawer.maximized {
-  left: 0;
-  right: 0;
-  height: 100% !important;
-  border-radius: 0;
-  border-left: none;
-  border-right: none;
-  border-bottom: none;
-}
-
 .drawer-resize-handle {
   height: 10px;
   width: 100%;
@@ -605,10 +655,6 @@ body[data-backdrop="solid"] {
 .glass-drawer.resizing .drawer-resize-grip {
   width: 68px;
   background: var(--accent);
-}
-
-.glass-drawer.maximized .drawer-resize-handle {
-  display: none;
 }
 
 .drawer-header {
