@@ -237,6 +237,11 @@ InTerm.exe  internal/control/ server → Manager (ProcessStack, RingBuffer, Coll
 - The Claude Code Notification hook makes the agent's pill blink immediately at a permission prompt.
 - `CHANGELOG.md` gets `[M6][S13][BL-006][FR-22]` and `[M6][S13][BL-005][FR-6]`.
 
+#### Outcome (gate passed 2026-12-05)
+- **Deliverable 3 changed (`DEV-011`, developer request):** InTerm offers to connect the agents itself, through a first-launch toast and Options → AI Agents → Set up / Remove. Copy buttons remain as the manual path. Repos are still never edited.
+- **Gate finding:** after a denied kill, an agent suggested `Stop-Process`. Reads now hide PIDs of pills the caller didn't start, and denials and instructions tell the agent to ask the user instead.
+- **Additions from gate feedback:** `run_in_pill` `wait_until` (start and wait in one call); instructions say when to use pills versus the agent's own shell.
+
 ---
 
 ### Sprint 14 — M6C: UI Design Rework (always last)
@@ -309,7 +314,7 @@ InTerm.exe  internal/control/ server → Manager (ProcessStack, RingBuffer, Coll
 | **Sprint 10** | M6A | Agent attention detection + blinking pill (`BL-005`, FR-6, `DEV-008`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 11** | M6A | Maximize → main pane (`BL-001`), auto-maximize (`BL-007`), stack-bar fades (`BL-002`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 12** | M6B | Named-pipe control server, ownership rules, `intermctl` (`BL-006`, FR-22, `DEV-010`) | `Done` | [x] | 2026-12-03 |
-| **Sprint 13** | M6B | MCP server, agent instructions, Claude Code attention hook (`BL-006`, `BL-005`) | `Planned` | [ ] | — |
+| **Sprint 13** | M6B | MCP server, agent instructions, Claude Code attention hook, one-click agent setup (`BL-006`, `BL-005`, FR-22, `DEV-011`) | `Done` | [x] | 2026-12-05 |
 | **Sprint 14** | M6C | UI design rework (`BL-003`), always last | `Planned` | [ ] | — |
 
 <details>

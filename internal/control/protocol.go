@@ -19,6 +19,7 @@ const (
 	MethodInput   = "input"
 	MethodKill    = "kill"
 	MethodRestart = "restart"
+	MethodAttend  = "attention"
 )
 
 // JSON-RPC 2.0 error codes. -327xx are the standard ones; -320xx are InTerm's.
@@ -96,6 +97,12 @@ type RunParams struct {
 type InputParams struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+}
+
+// AttentionParams marks (or with Clear, clears) the caller's own pill as awaiting a decision (FR-6).
+type AttentionParams struct {
+	Clear  bool   `json:"clear,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // Wait conditions.

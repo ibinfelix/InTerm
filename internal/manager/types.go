@@ -45,6 +45,9 @@ type Settings struct {
 	FlashTaskbarOnAttention bool `json:"flashTaskbarOnAttention"`
 	// NewPillView decides whether new pills open maximized in the main pane (FR-21, S11).
 	NewPillView NewPillView `json:"newPillView"`
+	// AgentSetupPrompted records that the first-launch "connect AI agents" prompt was answered or dismissed
+	// (DEV-011, S13). Missing from older settings.json: loads as false, so the prompt shows once.
+	AgentSetupPrompted bool `json:"agentSetupPrompted"`
 }
 
 // NewPillView is the FR-21 setting: "maximize" (default) or "minimized".

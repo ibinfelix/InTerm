@@ -9,6 +9,8 @@ import {
   readFromClipboard,
   type CollisionDetectedPayload,
   type ConfirmExitPayload,
+  type AgentSetupStatus,
+  agentSetupDone,
   type GitStatus,
   type OutputPayload,
   type ProcessStatePayload,
@@ -324,6 +326,7 @@ async function bootstrap(): Promise<void> {
       theme: "light",
       flashTaskbarOnAttention: true,
       newPillView: "maximize",
+      agentSetupPrompted: false,
     },
     {
       onSwitchWorkspace: (path) => api.switchWorkspace(path),
@@ -387,8 +390,20 @@ async function bootstrap(): Promise<void> {
   // Safe Exit Confirmation Modal (FR-10)
   const showExitModal = (payload: ConfirmExitPayload) => {
     const running = (payload.processes ?? []).filter((p) => p.status === "RUNNING");
+    // FR-22 (S13): name agent-owned pills and the pill that started them
+    const all = payload.processes ?? [];
+    const ownerName = (id: string) => {
+      const o = all.find((x) => x.id === id);
+      return o ? o.label || o.command : id;
+    };
+    const agentCount = running.filter((p) => p.ownerId).length;
     const listHtml = running
-      .map((p) => `<li><code>${escapeHTML(p.label || p.command)}</code></li>`)
+      .map((p) => {
+        const agent = p.ownerId
+          ? ` <span class="pill-agent exit-agent-tag" title="Started by an AI agent">agent · ${escapeHTML(ownerName(p.ownerId))}</span>`
+          : "";
+        return `<li><code>${escapeHTML(p.label || p.command)}</code>${agent}</li>`;
+      })
       .join("");
     exitModal.innerHTML = `
       <div class="modal-card modal-entering compact glass-surface" role="alertdialog">
@@ -399,6 +414,7 @@ async function bootstrap(): Promise<void> {
           <div style="color: var(--text-secondary); font-size: 12.5px;">
             ${payload.runningCount} managed process${payload.runningCount === 1 ? " is" : "es are"} still running.
             Closing InTerm will terminate their entire Windows process trees.
+            ${agentCount ? `<br>${agentCount} of them ${agentCount === 1 ? "was" : "were"} started by an AI agent.` : ""}
           </div>
           ${listHtml ? `<ul style="margin:0; padding-left:18px; color:var(--text-primary); font-size:12px;">${listHtml}</ul>` : ""}
         </div>
@@ -678,6 +694,64 @@ async function bootstrap(): Promise<void> {
     if (payload) showExitModal(payload);
   });
 
+  // DEV-011 (S13): first-launch offer to connect installed AI agents (MCP server + Claude hook). Answering,
+  // dismissing or ignoring it records the prompt; Options -> AI Agents keeps the one-click button.
+  const agentToast = document.getElementById("agent-toast") as HTMLDivElement;
+  const markAgentPrompted = async () => {
+    const cur = await api.getSettings();
+    if (!cur.agentSetupPrompted) await api.updateSettings({ ...cur, agentSetupPrompted: true });
+  };
+  const promptAgentSetup = async () => {
+    let st: AgentSetupStatus;
+    try {
+      st = await api.agentSetupStatus();
+    } catch {
+      return;
+    }
+    const found = [st.claude.installed && "Claude Code", st.antigravity.installed && "Antigravity"].filter(Boolean) as string[];
+    if (!found.length) return; // no agent yet: ask again on a later launch
+    if (agentSetupDone(st)) {
+      void markAgentPrompted();
+      return;
+    }
+    agentToast.innerHTML = `
+      <div class="toast-title">Connect ${escapeHTML(found.join(" and "))} to InTerm?</div>
+      <div class="toast-body agent-toast-body">
+        Agents will run dev servers as pills you can see, and pills blink when an agent needs your permission.
+        Adds the InTerm MCP server${st.claude.installed ? " and a Claude Code notification hook" : ""}. You can remove it in Options → AI Agents.
+      </div>
+      <div class="toast-actions">
+        <button id="agent-setup-yes" class="glass-btn glass-btn-primary">Set up</button>
+        <button id="agent-setup-no" class="glass-btn">Not now</button>
+      </div>
+    `;
+    agentToast.classList.remove("hidden");
+    const close = () => {
+      window.clearTimeout(autoHide);
+      agentToast.classList.add("hidden");
+      agentToast.innerHTML = "";
+      void markAgentPrompted();
+    };
+    const autoHide = window.setTimeout(close, 45_000);
+    document.getElementById("agent-setup-no")?.addEventListener("click", close);
+    document.getElementById("agent-setup-yes")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      btn.disabled = true;
+      btn.textContent = "Setting up…";
+      window.clearTimeout(autoHide);
+      const after = await api.setUpAgents();
+      const err = after.claude.error || after.antigravity.error;
+      const body = agentToast.querySelector(".toast-body");
+      if (body) {
+        body.textContent = err
+          ? `Setup finished with a problem: ${err}. See Options → AI Agents.`
+          : "Done. Restart any agent that is already running to load the InTerm tools.";
+      }
+      agentToast.querySelector(".toast-actions")?.remove();
+      window.setTimeout(close, err ? 12_000 : 5_000);
+    });
+  };
+
   // Load initial backend state
   try {
     const state = await api.getInitState();
@@ -696,6 +770,7 @@ async function bootstrap(): Promise<void> {
       pool.ensure(proc.process.id);
     }
     topBar.setAll(state.processes ?? []);
+    if (state.settings && !state.settings.agentSetupPrompted) void promptAgentSetup();
 
     writelnMain(
       `\x1b[38;5;81mInTerm\x1b[0m · Shell: \x1b[32m${state.shell.kind}\x1b[0m (${state.shell.path})`,

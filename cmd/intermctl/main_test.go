@@ -49,15 +49,15 @@ func TestUsageErrorsAndNotInInterm(t *testing.T) {
 	t.Setenv("INTERM_PIPE", "")
 	for _, argv := range [][]string{{"status"}, {"wait", "proc-1"}, {"run"}, {"input", "proc-1"}, {"frobnicate"}, {"list", "--nope"}, {"output", "p", "--lines", "x"}} {
 		var out, errOut bytes.Buffer
-		if code := run(argv, &out, &errOut); code != exitUsage {
+		if code := run(argv, nil, &out, &errOut); code != exitUsage {
 			t.Errorf("%v: exit %d, want %d (%s)", argv, code, exitUsage, errOut.String())
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{"list"}, &out, &errOut); code != exitNoInterm || !strings.Contains(errOut.String(), "not running inside InTerm") {
+	if code := run([]string{"list"}, nil, &out, &errOut); code != exitNoInterm || !strings.Contains(errOut.String(), "not running inside InTerm") {
 		t.Fatalf("outside InTerm: exit %d, %q", code, errOut.String())
 	}
-	if code := run([]string{"--help"}, &out, &errOut); code != exitOK {
+	if code := run([]string{"--help"}, nil, &out, &errOut); code != exitOK {
 		t.Fatalf("--help must succeed, got %d", code)
 	}
 }

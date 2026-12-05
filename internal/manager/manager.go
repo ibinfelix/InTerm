@@ -312,6 +312,8 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 	if next.NewPillView != NewPillMinimized {
 		next.NewPillView = NewPillMaximize
 	}
+	// DEV-011: one-way, so a stale copy of the settings can never bring the first-launch prompt back
+	next.AgentSetupPrompted = next.AgentSetupPrompted || m.settings.AgentSetupPrompted
 	m.settings = next
 	emit := m.emit
 	backdropFn := m.backdropFn
@@ -476,8 +478,9 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 	}
 
 	// FR-7 Collision Guardrail pre-spawn check (key named VS Code tasks by label so distinct tasks don't false-collide)
+	// An agent's label is only a display name: agent pills key on the command (FR-22, S13).
 	guardSig := trimmed
-	if customLabel != "" {
+	if customLabel != "" && origin != originAgent {
 		guardSig = customLabel
 	}
 	if !bypassCollision {
@@ -631,7 +634,7 @@ func (m *Manager) promoteToStack(mp *managedProc, wsTag string, pid int, fromTim
 		Priority:  dsa.PriorityRunning,
 	})
 	guardSig := mp.command
-	if mp.label != "" && mp.label != mp.command {
+	if mp.label != "" && mp.label != mp.command && owner == "" {
 		guardSig = mp.label
 	}
 	m.CollisionGuard.RegisterCommand(mp.id, mp.cwd, guardSig)
@@ -1049,6 +1052,8 @@ func (m *Manager) applyTermSignals(mp *managedProc, sig termSignals) {
 		mp.mu.Lock()
 		mp.blockTimer = m.after(wait, func() { m.raiseIfBlocked(mp) })
 		mp.mu.Unlock()
+	case root != nil && root.State == "idle" && oldSource == hookAttnSource:
+		// a Notification hook (idle_prompt) fires exactly while the agent is idle: keep its attention
 	case root != nil:
 		if publishable && old == dsa.PriorityAwaitingDecision {
 			m.setAttnSource(mp, "", false)
@@ -1144,6 +1149,8 @@ func (m *Manager) handleExit(mp *managedProc, exitCode int, duration time.Durati
 	}
 	isStacked := mp.stacked
 	mp.mu.Unlock()
+
+	m.releaseOwnedPills(mp.id) // FR-22: an exiting agent's pills keep running and pass to the user
 
 	mp.signalReady()
 	select {

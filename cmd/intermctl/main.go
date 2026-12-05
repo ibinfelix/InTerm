@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"interm/internal/control"
 	"interm/internal/dsa"
@@ -44,13 +47,18 @@ Usage:
   intermctl input <id> <text> [--enter]            type into a pill this pill started
   intermctl kill <id>                              stop a pill this pill started
   intermctl restart <id>                           restart a pill this pill started
+  intermctl attention [--clear] [--reason TEXT]    mark (or clear) this pill as waiting for the user
+  intermctl attention --hook                       same, for agent hooks: reads the hook's JSON from
+                                                   stdin, never fails (e.g. a Claude Code Notification hook)
+  intermctl mcp                                    run the InTerm MCP server over stdio, for AI agents:
+                                                   claude mcp add --scope user interm -- intermctl mcp
 
 Options:
   --json    print the raw JSON result
 `
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
 type args struct {
@@ -59,9 +67,12 @@ type args struct {
 }
 
 var valueFlags = map[string]bool{"status": true, "port": true, "cwd": true, "lines": true, "until": true,
-	"pattern": true, "timeout": true, "label": true}
+	"pattern": true, "timeout": true, "label": true, "reason": true}
 
-var boolFlags = map[string]bool{"json": true, "enter": true, "help": true}
+var boolFlags = map[string]bool{"json": true, "enter": true, "help": true, "clear": true, "hook": true}
+
+// version is reported to MCP clients.
+const version = "1.1.0-dev"
 
 // parseArgs accepts flags anywhere (--k v, --k=v); "--" ends flag parsing.
 func parseArgs(in []string) (args, error) {
@@ -112,7 +123,7 @@ func (a args) intFlag(name string) (int, error) {
 	return n, nil
 }
 
-func run(argv []string, stdout, stderr io.Writer) int {
+func run(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	a, err := parseArgs(argv)
 	if err != nil {
 		fmt.Fprintf(stderr, "intermctl: %v\n\n%s", err, usage)
@@ -127,6 +138,20 @@ func run(argv []string, stdout, stderr io.Writer) int {
 	}
 	cmd, rest := a.pos[0], a.pos[1:]
 	asJSON := a.flags["json"] != ""
+
+	switch {
+	case cmd == "mcp":
+		// FR-22 / D5: MCP over stdio. Tools report "not inside InTerm" themselves, so the agent's MCP
+		// registration works in every terminal.
+		srv := control.NewMCPServer(control.EnvDialer, version)
+		if err := srv.Run(context.Background(), &mcp.StdioTransport{}); err != nil && !errors.Is(err, io.EOF) {
+			fmt.Fprintf(stderr, "intermctl mcp: %v\n", err)
+			return exitError
+		}
+		return exitOK
+	case cmd == "attention" && a.flags["hook"] != "":
+		return hookAttention(stdin, a.flags["clear"] != "", stderr)
+	}
 
 	method, params, err := buildRequest(cmd, rest, a)
 	if err != nil {
@@ -176,6 +201,8 @@ func buildRequest(cmd string, rest []string, a args) (string, any, error) {
 	switch cmd {
 	case "list":
 		return control.MethodList, nil, nil
+	case "attention":
+		return control.MethodAttend, control.AttentionParams{Clear: a.flags["clear"] != "", Reason: a.flags["reason"]}, nil
 	case "search":
 		port, err := a.intFlag("port")
 		if err != nil {
@@ -317,6 +344,40 @@ func printHuman(w io.Writer, method string, raw json.RawMessage) int {
 		fmt.Fprintln(w, "killed")
 	case control.MethodInput:
 		fmt.Fprintln(w, "sent")
+	case control.MethodAttend:
+		var r struct {
+			ID        string
+			Attention bool
+		}
+		_ = json.Unmarshal(raw, &r)
+		if r.Attention {
+			fmt.Fprintf(w, "pill %s is waiting for the user\n", r.ID)
+		} else {
+			fmt.Fprintf(w, "pill %s attention cleared\n", r.ID)
+		}
+	}
+	return exitOK
+}
+
+// hookAttention serves agent hooks (FR-6 / BL-005, S13), e.g. Claude Code's Notification hook. The hook's
+// JSON arrives on stdin; its "message" becomes the pill's attention reason. It always exits 0 so a hook can
+// never disturb the agent, also when the agent runs outside InTerm.
+func hookAttention(stdin io.Reader, clear bool, stderr io.Writer) int {
+	var hook struct {
+		Message string `json:"message"`
+	}
+	if stdin != nil {
+		if b, err := io.ReadAll(io.LimitReader(stdin, 64<<10)); err == nil && len(strings.TrimSpace(string(b))) > 0 {
+			_ = json.Unmarshal(b, &hook)
+		}
+	}
+	c, err := control.DialEnv(2 * time.Second)
+	if err != nil {
+		return exitOK // not inside InTerm: nothing to mark
+	}
+	defer c.Close()
+	if err := c.Call(control.MethodAttend, control.AttentionParams{Clear: clear, Reason: hook.Message}, nil); err != nil {
+		fmt.Fprintf(stderr, "intermctl attention: %v\n", err)
 	}
 	return exitOK
 }

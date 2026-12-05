@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -244,4 +245,70 @@ func (m *Manager) UseIsolatedStores(dir string) {
 	m.wsStore = workspace.NewStore(dir)
 	m.historyStore = NewHistoryStore(filepath.Join(dir, "history.json"))
 	m.settings = DefaultSettings()
+}
+
+// ErrNotAPill means the caller runs in a foreground command, not in a Top Bar pill.
+var ErrNotAPill = errors.New("the calling process is not running in a Top Bar pill")
+
+// hookAttnSource marks AWAITING_DECISION raised through FR-22 `attention` (e.g. a Claude Code Notification
+// hook). Like other non-status attention it clears on any input to the pill.
+const hookAttnSource = "hook"
+
+// SetPillAttention marks or clears AWAITING_DECISION on the caller's own pill (FR-22 attention, FR-6 /
+// BL-005 enhancement, S13). Clearing only affects attention the hook raised.
+func (m *Manager) SetPillAttention(id string, on bool, reason string) error {
+	mp := m.proc(id)
+	if mp == nil {
+		return ErrNotAPill
+	}
+	mp.mu.Lock()
+	ok := mp.stacked && !mp.exited && !mp.dismissed
+	old, source, label := mp.urgency, mp.attnSource, mp.label
+	mp.mu.Unlock()
+	if !ok {
+		return ErrNotAPill
+	}
+	if on {
+		if old < dsa.PriorityAwaitingDecision {
+			return nil // already showing something more urgent (a port conflict)
+		}
+		reason = strings.TrimSpace(reason)
+		if reason == "" {
+			reason = label + " is waiting for you"
+		}
+		m.setAttnSource(mp, hookAttnSource, false)
+		m.publishUrgency(mp, dsa.PriorityAwaitingDecision, reason)
+		return nil
+	}
+	if old == dsa.PriorityAwaitingDecision && source == hookAttnSource {
+		m.setAttnSource(mp, "", false)
+		m.publishUrgency(mp, dsa.PriorityRunning, "")
+	}
+	return nil
+}
+
+// releaseOwnedPills hands every pill started by ownerID back to the user when the owner exits (FR-22
+// ownership lifecycle, S13). The pills keep running.
+func (m *Manager) releaseOwnedPills(ownerID string) {
+	for _, p := range m.ProcessStack.List() {
+		if p.OwnerID != ownerID {
+			continue
+		}
+		_ = m.ProcessStack.Update(p.ID, func(info *dsa.ProcessInfo) { info.OwnerID = "" })
+		urgency, reason := dsa.PriorityRunning, ""
+		if mp := m.proc(p.ID); mp != nil {
+			mp.mu.Lock()
+			mp.ownerID = ""
+			urgency, reason = mp.urgency, mp.reason
+			mp.mu.Unlock()
+		}
+		info, ok := m.ProcessStack.Get(p.ID)
+		if !ok {
+			continue
+		}
+		m.mu.RLock()
+		emit := m.emit
+		m.mu.RUnlock()
+		emit("process:updated", ProcessStatePayload{Process: info, Urgency: urgency.String(), UrgencyReason: reason})
+	}
 }

@@ -32,6 +32,7 @@ type Backend interface {
 	KillOrDismissProcess(processID string) bool
 	RestartProcess(processID string) manager.ExecuteResult
 	PillForPID(pid int) (string, bool)
+	SetPillAttention(id string, on bool, reason string) error
 }
 
 // Server is the FR-22 control pipe. One goroutine per connection; requests on a connection run in order.
@@ -251,7 +252,7 @@ func decode[T any](raw json.RawMessage) (T, *Error) {
 func (s *Server) dispatch(caller, method string, raw json.RawMessage) (any, *Error) {
 	switch method {
 	case MethodList:
-		return map[string]any{"pills": s.backend.ListPills()}, nil
+		return map[string]any{"pills": redactAll(caller, s.backend.ListPills())}, nil
 
 	case MethodStatus:
 		p, e := decode[IDParams](raw)
@@ -262,14 +263,14 @@ func (s *Server) dispatch(caller, method string, raw json.RawMessage) (any, *Err
 		if err != nil {
 			return nil, err
 		}
-		return info, nil
+		return redact(caller, info), nil
 
 	case MethodSearch:
 		q, e := decode[manager.PillQuery](raw)
 		if e != nil {
 			return nil, e
 		}
-		return map[string]any{"pills": s.backend.SearchPills(q)}, nil
+		return map[string]any{"pills": redactAll(caller, s.backend.SearchPills(q))}, nil
 
 	case MethodOutput:
 		p, e := decode[OutputParams](raw)
@@ -287,7 +288,7 @@ func (s *Server) dispatch(caller, method string, raw json.RawMessage) (any, *Err
 		if e != nil {
 			return nil, e
 		}
-		return s.wait(p)
+		return s.wait(caller, p)
 
 	case MethodRun:
 		p, e := decode[RunParams](raw)
@@ -333,6 +334,19 @@ func (s *Server) dispatch(caller, method string, raw json.RawMessage) (any, *Err
 			return nil, newError(CodeInternal, "restart failed: %s", res.Error)
 		}
 		return map[string]any{"id": res.ProcessID, "restartedFrom": p.ID}, nil
+
+	case MethodAttend:
+		p, e := decode[AttentionParams](raw)
+		if e != nil {
+			return nil, e
+		}
+		if caller == "" {
+			return nil, newError(CodePermissionDenied, "permission denied: the caller is not running inside an InTerm pill")
+		}
+		if err := s.backend.SetPillAttention(caller, !p.Clear, p.Reason); err != nil {
+			return nil, newError(CodeNotFound, "attention: %v", err)
+		}
+		return map[string]any{"id": caller, "attention": !p.Clear}, nil
 	}
 	return nil, newError(CodeMethodNotFound, "method not found: %s", method)
 }
@@ -358,7 +372,8 @@ func (s *Server) owned(caller, id string) (dsa.ProcessInfo, *Error) {
 		return info, newError(CodePermissionDenied, "permission denied: the caller is not running inside an InTerm pill (read-only access)")
 	}
 	if info.OwnerID != caller {
-		return info, newError(CodePermissionDenied, "permission denied: pill %s (%s) was not started by the calling pill %s", id, info.Label, caller)
+		return info, newError(CodePermissionDenied, "permission denied: pill %s (%s) was not started by the calling pill %s. "+
+			"Ask the user to stop or change it; do not stop or alter its processes by other means (Stop-Process, taskkill, killing its port)", id, info.Label, caller)
 	}
 	return info, nil
 }
@@ -391,7 +406,7 @@ func (s *Server) run(caller string, p RunParams) (any, *Error) {
 }
 
 // wait polls the pill until the condition holds, it can no longer hold (the pill exited), or the timeout.
-func (s *Server) wait(p WaitParams) (any, *Error) {
+func (s *Server) wait(caller string, p WaitParams) (any, *Error) {
 	if _, err := s.pill(p.ID); err != nil {
 		return nil, err
 	}
@@ -433,10 +448,10 @@ func (s *Server) wait(p WaitParams) (any, *Error) {
 			reached = s.backend.PillOutputMatches(p.ID, re)
 		}
 		if reached {
-			return map[string]any{"reached": true, "until": p.Until, "pattern": p.Pattern, "pill": info}, nil
+			return map[string]any{"reached": true, "until": p.Until, "pattern": p.Pattern, "pill": redact(caller, info)}, nil
 		}
 		if !running {
-			return map[string]any{"reached": false, "until": p.Until, "reason": "exited", "pill": info}, nil
+			return map[string]any{"reached": false, "until": p.Until, "reason": "exited", "pill": redact(caller, info)}, nil
 		}
 		if time.Now().After(deadline) {
 			e := newError(CodeTimeout, "timed out after %d ms waiting for %s on pill %s", timeout, p.Until, p.ID)
@@ -445,4 +460,22 @@ func (s *Server) wait(p WaitParams) (any, *Error) {
 		}
 		time.Sleep(s.pollEach)
 	}
+}
+
+// redact hides the Windows PID of pills the caller didn't start, so agents aren't handed the means to work
+// around D4 with Stop-Process (S13 gate finding). A speed bump, not a boundary: same-user processes can
+// still enumerate processes; the real guard is the denial message and the agent instructions.
+func redact(caller string, info dsa.ProcessInfo) dsa.ProcessInfo {
+	if caller == "" || info.OwnerID != caller {
+		info.PID = 0
+	}
+	return info
+}
+
+func redactAll(caller string, pills []dsa.ProcessInfo) []dsa.ProcessInfo {
+	out := make([]dsa.ProcessInfo, len(pills))
+	for i, p := range pills {
+		out[i] = redact(caller, p)
+	}
+	return out
 }

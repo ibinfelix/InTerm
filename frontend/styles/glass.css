@@ -1937,3 +1937,81 @@ body[data-theme="light"] .tasks-popover::-webkit-scrollbar-thumb,
 body[data-theme="light"] .workspaces-bubbles::-webkit-scrollbar-thumb {
   background: rgba(52, 59, 88, 0.32);
 }
+
+/* FR-22 / FR-6 (S13): Options Menu "AI Agents" setup snippets */
+.agent-snippets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agent-snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-snippet-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.agent-snippet-code {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 140px;
+  overflow: auto;
+  user-select: text;
+}
+
+body[data-theme="light"] .agent-snippet-code {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.exit-agent-tag {
+  margin-left: 6px;
+  font-size: 10.5px;
+}
+
+/* DEV-011 (S13): agent setup prompt and Options status */
+.agent-toast {
+  border-color: rgba(192, 132, 252, 0.5);
+}
+
+.agent-toast .toast-title {
+  color: #d8b4fe;
+}
+
+body[data-theme="light"] .agent-toast .toast-title {
+  color: #5a3a8c;
+}
+
+.agent-toast-body {
+  font-family: inherit;
+}
+
+.agent-status {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.agent-setup-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.agent-manual summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}

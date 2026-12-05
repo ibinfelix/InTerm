@@ -1,4 +1,4 @@
-import type { Settings, WorkspaceBookmark } from "./api";
+import { agentSetupDone, api, copyToClipboard, type AgentSetupStatus, type Settings, type WorkspaceBookmark } from "./api";
 
 export interface OptionsMenuCallbacks {
   onSwitchWorkspace: (path: string) => Promise<void>;
@@ -195,6 +195,27 @@ export class OptionsMenu {
           </div>
 
           <div class="opt-section">
+            <span class="opt-section-title">AI Agents</span>
+            <div style="font-size:11px; color:var(--text-muted);">
+              Let Claude Code and Antigravity run dev servers as pills you can see, and make their pills blink when they need you. Set up adds the InTerm MCP server to each installed agent and a Notification hook to Claude Code (settings.json is backed up first). InTerm never edits your repos.
+            </div>
+            <div class="opt-row">
+              <div>
+                <div>Connection</div>
+                <div id="opt-agent-status" class="agent-status">Checking…</div>
+              </div>
+              <div class="agent-setup-actions">
+                <button id="opt-agent-remove" class="glass-btn hidden">Remove</button>
+                <button id="opt-agent-setup" class="glass-btn glass-btn-primary" disabled>Set up</button>
+              </div>
+            </div>
+            <details class="agent-manual">
+              <summary>Manual setup and agent instructions</summary>
+              <div id="opt-agent-snippets" class="agent-snippets"></div>
+            </details>
+          </div>
+
+          <div class="opt-section">
             <span class="opt-section-title">Diagnostics &amp; Evaluation</span>
             <div class="opt-row">
               <div>
@@ -231,11 +252,93 @@ export class OptionsMenu {
     const card = this.container.querySelector(".modal-card");
     card?.addEventListener("animationend", () => card.classList.remove("modal-entering"), { once: true });
 
+    this.renderAgentSnippets();
+    void this.refreshAgentStatus();
     this.bindStaticEvents();
+  }
+
+  // DEV-011 (S13): one-click connect / remove, with the per-agent state.
+  private showAgentStatus(st: AgentSetupStatus | null, busy = false): void {
+    const label = document.getElementById("opt-agent-status");
+    const setup = document.getElementById("opt-agent-setup") as HTMLButtonElement | null;
+    const remove = document.getElementById("opt-agent-remove") as HTMLButtonElement | null;
+    if (!label || !setup || !remove) return;
+    if (!st) {
+      label.textContent = busy ? "Working…" : "Checking…";
+      setup.disabled = true;
+      remove.disabled = true;
+      return;
+    }
+    const line = (name: string, a: AgentSetupStatus["claude"], withHook: boolean) => {
+      if (!a.installed) return `${name}: not installed`;
+      const parts = [a.mcp ? "✓ MCP" : "✗ MCP"];
+      if (withHook) parts.push(a.hook ? "✓ hook" : "✗ hook");
+      return `${name}: ${parts.join(", ")}${a.error ? ` (${a.error})` : ""}`;
+    };
+    label.textContent = `${line("Claude Code", st.claude, true)} · ${line("Antigravity", st.antigravity, false)}`;
+    const any = st.claude.installed || st.antigravity.installed;
+    const done = agentSetupDone(st);
+    setup.disabled = !any || done;
+    setup.textContent = done && any ? "Connected" : "Set up";
+    const connected = st.claude.mcp || st.claude.hook || st.antigravity.mcp;
+    remove.classList.toggle("hidden", !connected);
+    remove.disabled = false;
+  }
+
+  private async refreshAgentStatus(): Promise<void> {
+    this.showAgentStatus(null);
+    try {
+      this.showAgentStatus(await api.agentSetupStatus());
+    } catch {
+      const label = document.getElementById("opt-agent-status");
+      if (label) label.textContent = "Could not check the agents.";
+    }
+  }
+
+  private async runAgentSetup(remove: boolean): Promise<void> {
+    this.showAgentStatus(null, true);
+    const st = remove ? await api.removeAgentSetup() : await api.setUpAgents();
+    this.showAgentStatus(st);
+  }
+
+  // FR-22 / FR-6 (S13): copyable agent setup. Nothing is written to the user's agent configs or repos.
+  private renderAgentSnippets(): void {
+    const host = document.getElementById("opt-agent-snippets");
+    if (!host) return;
+    host.replaceChildren();
+    for (const s of AGENT_SNIPPETS) {
+      const row = document.createElement("div");
+      row.className = "agent-snippet";
+      const head = document.createElement("div");
+      head.className = "agent-snippet-head";
+      const text = document.createElement("div");
+      const title = document.createElement("div");
+      title.textContent = s.title;
+      const hint = document.createElement("div");
+      hint.className = "agent-snippet-hint";
+      hint.textContent = s.hint;
+      text.append(title, hint);
+      const btn = document.createElement("button");
+      btn.className = "glass-btn";
+      btn.textContent = "Copy";
+      btn.addEventListener("click", async () => {
+        await copyToClipboard(s.text);
+        btn.textContent = "Copied";
+        window.setTimeout(() => (btn.textContent = "Copy"), 1400);
+      });
+      head.append(text, btn);
+      const code = document.createElement("pre");
+      code.className = "agent-snippet-code";
+      code.textContent = s.text;
+      row.append(head, code);
+      host.append(row);
+    }
   }
 
   private bindStaticEvents(): void {
     document.getElementById("opt-close-btn")?.addEventListener("click", () => this.close());
+    document.getElementById("opt-agent-setup")?.addEventListener("click", () => void this.runAgentSetup(false));
+    document.getElementById("opt-agent-remove")?.addEventListener("click", () => void this.runAgentSetup(true));
     document.getElementById("opt-open-dsa")?.addEventListener("click", () => {
       this.close();
       this.callbacks.onOpenDSAInspector();
@@ -451,3 +554,47 @@ function escapeHTML(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+const AGENT_SNIPPETS: { title: string; hint: string; text: string }[] = [
+  {
+    title: "Claude Code: add the InTerm MCP server",
+    hint: "Once, for every repo (user scope). Claude then gets the pill tools natively.",
+    text: "claude mcp add --scope user interm -- intermctl mcp",
+  },
+  {
+    title: "Antigravity CLI: add the InTerm MCP server",
+    hint: "Once, for every repo.",
+    text: "agy mcp add interm intermctl mcp",
+  },
+  {
+    title: "Instructions for AGENTS.md / CLAUDE.md",
+    hint: "Paste into a repo's agent instructions so the agent prefers pills.",
+    text: [
+      "## Long-running processes (InTerm)",
+      "When the INTERM environment variable is set, you are running inside InTerm and have the `interm` MCP tools.",
+      "- Anything that keeps running (dev servers, watchers, `ping -t`, long builds or test runs): use the InTerm tools, never background shells, so the user can see it.",
+      "- Quick commands that finish (git status, ls, short builds): use your normal shell.",
+      "- First `search_pills` with one keyword; if it is already running (even started by the user), use that pill.",
+      "- Otherwise `run_in_pill` with `wait_until: \"port\"` (servers) to start it and wait in one call.",
+      "- You may only type into, kill or restart pills you started. If InTerm denies an action, ask the user; never work around it with Stop-Process, taskkill or by killing the port.",
+    ].join("\n"),
+  },
+  {
+    title: "Claude Code: blink the pill at permission prompts",
+    hint: "Add to ~/.claude/settings.json. Outside InTerm the hook does nothing.",
+    text: JSON.stringify(
+      {
+        hooks: {
+          Notification: [
+            {
+              matcher: "permission_prompt|idle_prompt",
+              hooks: [{ type: "command", command: "intermctl attention --hook" }],
+            },
+          ],
+        },
+      },
+      null,
+      2,
+    ),
+  },
+];

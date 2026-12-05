@@ -394,3 +394,76 @@ func TestResultsSpellOutOwnerAndWaitGoal(t *testing.T) {
 	}
 	_ = mgr.KillOrDismissProcess(user.ProcessID)
 }
+
+// TestAttentionOnlyForTheCallersPill: `attention` (S13, FR-6) acts on the calling pill only; callers
+// outside a pill are denied, and an unknown pill gets NotFound.
+func TestAttentionOnlyForTheCallersPill(t *testing.T) {
+	mgr := newTestManager(t)
+	var caller atomic.Value
+	as(&caller, "")
+	s := startServer(t, mgr, &caller)
+	c := dial(t, s)
+	if err := c.Call(MethodAttend, AttentionParams{}, nil); codeOf(err) != CodePermissionDenied {
+		t.Fatalf("outside a pill: %v", err)
+	}
+	as(&caller, "proc-gone")
+	if err := dial(t, s).Call(MethodAttend, AttentionParams{}, nil); codeOf(err) != CodeNotFound {
+		t.Fatalf("unknown pill: %v", err)
+	}
+	pill := mgr.ExecuteCommand("Start-Sleep -Seconds 39", true)
+	as(&caller, pill.ProcessID) // identity is resolved per connection
+	c = dial(t, s)
+	var res struct {
+		ID        string
+		Attention bool
+	}
+	if err := c.Call(MethodAttend, AttentionParams{Reason: "needs approval"}, &res); err != nil || res.ID != pill.ProcessID || !res.Attention {
+		t.Fatalf("attention on own pill: %v %+v", err, res)
+	}
+	if err := c.Call(MethodAttend, AttentionParams{Clear: true}, &res); err != nil || res.Attention {
+		t.Fatalf("clear: %v %+v", err, res)
+	}
+	_ = mgr.KillOrDismissProcess(pill.ProcessID)
+}
+
+// TestPIDsOnlyForOwnedPills: reads hide the Windows PID of pills the caller didn't start, and a denial tells
+// the agent to ask the user instead of working around it (S13 gate finding).
+func TestPIDsOnlyForOwnedPills(t *testing.T) {
+	mgr := newTestManager(t)
+	var caller atomic.Value
+	as(&caller, "proc-agent")
+	s := startServer(t, mgr, &caller)
+	c := dial(t, s)
+	user := mgr.ExecuteCommand("Start-Sleep -Seconds 41", true)
+	var mine struct{ ID string }
+	if err := c.Call(MethodRun, RunParams{Command: "Start-Sleep -Seconds 42"}, &mine); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "both pills to have a PID", 10*time.Second, func() bool {
+		u, _ := mgr.PillStatus(user.ProcessID)
+		m, _ := mgr.PillStatus(mine.ID)
+		return u.PID > 0 && m.PID > 0
+	})
+	var list struct{ Pills []dsa.ProcessInfo }
+	if err := c.Call(MethodList, nil, &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range list.Pills {
+		if p.ID == user.ProcessID && p.PID != 0 {
+			t.Fatal("list must hide the PID of the user's pill")
+		}
+		if p.ID == mine.ID && p.PID == 0 {
+			t.Fatal("list must show the PID of the caller's own pill")
+		}
+	}
+	var st dsa.ProcessInfo
+	if err := c.Call(MethodStatus, IDParams{ID: user.ProcessID}, &st); err != nil || st.PID != 0 {
+		t.Fatalf("status must hide the PID: %v %d", err, st.PID)
+	}
+	err := c.Call(MethodKill, IDParams{ID: user.ProcessID}, nil)
+	if codeOf(err) != CodePermissionDenied || !strings.Contains(err.Error(), "Ask the user") || !strings.Contains(err.Error(), "Stop-Process") {
+		t.Fatalf("denial must point the agent to the user: %v", err)
+	}
+	_ = mgr.KillOrDismissProcess(user.ProcessID)
+	_ = mgr.KillOrDismissProcess(mine.ID)
+}

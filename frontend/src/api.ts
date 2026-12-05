@@ -41,6 +41,26 @@ export interface Settings {
   theme: "light" | "dark";
   flashTaskbarOnAttention: boolean;
   newPillView: "maximize" | "minimized"; // FR-21
+  agentSetupPrompted: boolean; // DEV-011
+}
+
+// DEV-011 (S13): agent connection status from internal/agentsetup.
+export interface AgentStatus {
+  installed: boolean;
+  mcp: boolean;
+  hook: boolean;
+  error?: string;
+}
+
+export interface AgentSetupStatus {
+  claude: AgentStatus;
+  antigravity: AgentStatus;
+}
+
+export function agentSetupDone(st: AgentSetupStatus): boolean {
+  const c = !st.claude.installed || (st.claude.mcp && st.claude.hook);
+  const a = !st.antigravity.installed || st.antigravity.mcp;
+  return c && a;
 }
 
 export interface WorkspaceInfo {
@@ -308,6 +328,9 @@ export const api = {
     Call.ByName(`${SVC}.ReorderProcess`, sourceId, targetId, after),
   killAllAndExit: (): Promise<void> => Call.ByName(`${SVC}.KillAllAndExit`),
   getSettings: (): Promise<Settings> => Call.ByName(`${SVC}.GetSettings`),
+  agentSetupStatus: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.AgentSetupStatus`),
+  setUpAgents: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.SetUpAgents`),
+  removeAgentSetup: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.RemoveAgentSetup`),
   updateSettings: (next: Settings): Promise<Settings> =>
     Call.ByName(`${SVC}.UpdateSettings`, next),
 
