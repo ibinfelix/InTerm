@@ -1,3 +1,5 @@
+import { icon } from "./icons";
+import { playAttentionBell } from "./sound";
 import { agentSetupDone, api, copyToClipboard, type AgentSetupStatus, type Settings, type WorkspaceBookmark } from "./api";
 
 export interface OptionsMenuCallbacks {
@@ -93,158 +95,155 @@ export class OptionsMenu {
 
   private mountShell(): void {
     this.container.innerHTML = `
-      <div class="modal-card modal-entering glass-surface" role="dialog" aria-label="Options and Saved Workspaces">
+      <div class="modal-card modal-entering opt-card" role="dialog" aria-label="Options">
         <div class="modal-header">
-          <span class="modal-title">Workspaces &amp; Essential Options</span>
-          <button id="opt-close-btn" class="glass-btn">Esc</button>
+          <span class="modal-title">Options <span id="opt-app-version" class="opt-app-version"></span></span>
+          <button id="opt-close-btn" class="icon-btn modal-close" title="Close (Esc)" aria-label="Close">${icon("x")}</button>
         </div>
         <div class="modal-body">
           <!-- FR-16: Saved Workspaces -->
-          <div class="opt-section">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <span class="opt-section-title">Saved Workspaces</span>
-              <div style="display:flex; gap:6px;">
-                <button id="opt-bm-current" class="glass-btn glass-btn-primary" title="${escapeHTML(this.currentCwd)}">+ Bookmark Current</button>
-                <button id="opt-bm-pick" class="glass-btn">Pick Folder…</button>
+          <section class="opt-section">
+            <div class="opt-section-head">
+              <h3 class="opt-section-title">Saved workspaces</h3>
+              <div class="opt-section-actions">
+                <button id="opt-bm-current" class="glass-btn" title="${escapeHTML(this.currentCwd)}">${icon("plus", 14)}<span>Bookmark current</span></button>
+                <button id="opt-bm-pick" class="glass-btn">${icon("folder", 14)}<span>Add folder…</span></button>
               </div>
             </div>
-            <div id="opt-workspaces-list" class="workspace-list"></div>
-          </div>
+            <div id="opt-workspaces-list" class="opt-group"></div>
+          </section>
 
           <!-- FR-17: Essential Settings -->
-          <div class="opt-section">
-            <span class="opt-section-title">Terminal &amp; Appearance Settings</span>
-
-            <div class="opt-row">
-              <div>
-                <div>Auto-Exit Pill Mode</div>
-                <div style="font-size:11px; color:var(--text-muted);">Behavior of Top Bar pills on clean exit (exit code 0)</div>
-              </div>
-              <select id="opt-exit-mode" class="opt-select">
-                <option value="persistent">Persistent (Default)</option>
-                <option value="auto-dismiss-clean">Auto-Dismiss Clean Exits (3s)</option>
-              </select>
-            </div>
-
-            <div class="opt-row">
-              <div>
-                <div>Auto-Stack Timeout (ms)</div>
-                <div style="font-size:11px; color:var(--text-muted);">Grace period before promoting long-running commands to Top Bar</div>
-              </div>
-              <input id="opt-timeout" class="opt-input" type="number" min="200" max="60000" step="100" style="width:110px;" />
-            </div>
-
-            <div class="opt-row">
-              <div>
-                <div>Color Theme</div>
-                <div style="font-size:11px; color:var(--text-muted);">Switch between bright Light Mode and Dark Mode</div>
-              </div>
-              <select id="opt-theme" class="opt-select">
-                <option value="light">Light (Tokyo Night Light)</option>
-                <option value="dark">Dark</option>
-              </select>
-            </div>
-
-            <div class="opt-row">
-              <div>
-                <div>Window Backdrop</div>
-                <div style="font-size:11px; color:var(--text-muted);">Native Windows 11 translucent material or opaque dark mode</div>
-              </div>
-              <select id="opt-backdrop" class="opt-select">
-                <option value="acrylic">Acrylic</option>
-                <option value="mica">Mica</option>
-                <option value="solid">Solid Dark</option>
-              </select>
-            </div>
-
-            <div class="opt-row">
-              <div>
-                <div>Flash Taskbar on Attention</div>
-                <div style="font-size:11px; color:var(--text-muted);">Flash the taskbar button when a pill is waiting for you and InTerm isn't focused</div>
-              </div>
-              <select id="opt-flash-taskbar" class="opt-select">
-                <option value="on">On (Default)</option>
-                <option value="off">Off</option>
-              </select>
-            </div>
-
-            <div class="opt-row">
-              <div>
-                <div>New-Pill View</div>
-                <div style="font-size:11px; color:var(--text-muted);">Open new pills in the main pane, or keep them in the Top Bar (Instant-Stack Keywords still open)</div>
-              </div>
-              <select id="opt-new-pill-view" class="opt-select">
-                <option value="maximize">Maximize (Default)</option>
-                <option value="minimized">Minimized</option>
-              </select>
-            </div>
-
-            <div class="opt-row" style="flex-direction:column; align-items:stretch; gap:8px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <div>
-                  <div>Instant-Stack Keywords (0ms)</div>
-                  <div style="font-size:11px; color:var(--text-muted);">Command prefixes that immediately detach into Top Bar</div>
+          <section class="opt-section">
+            <h3 class="opt-section-title">Terminal</h3>
+            <div class="opt-group">
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">Finished pills</div>
+                  <div class="opt-row-desc">What happens to a pill whose command exits cleanly</div>
                 </div>
-                <div style="display:flex; gap:6px;">
-                  <input id="opt-kw-input" class="opt-input" placeholder="e.g. cargo watch" style="width:165px;" />
-                  <button id="opt-kw-add" class="glass-btn">Add</button>
-                </div>
+                <select id="opt-exit-mode" class="opt-select">
+                  <option value="persistent">Keep</option>
+                  <option value="auto-dismiss-clean">Dismiss after 3 s</option>
+                </select>
               </div>
-              <div id="opt-keywords-tags" class="keyword-tags"></div>
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">Auto-stack delay</div>
+                  <div class="opt-row-desc">Milliseconds before a long-running command moves to the Process Stack</div>
+                </div>
+                <input id="opt-timeout" class="opt-input opt-input-num" type="number" min="200" max="60000" step="100" />
+              </div>
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">New pills</div>
+                  <div class="opt-row-desc">Open new pills in the main pane, or keep them in the bar</div>
+                </div>
+                <select id="opt-new-pill-view" class="opt-select">
+                  <option value="maximize">Maximize</option>
+                  <option value="minimized">Stay in the bar</option>
+                </select>
+              </div>
+              <div class="opt-row opt-row-stack">
+                <div class="opt-row-main">
+                  <div class="opt-row-text">
+                    <div class="opt-row-label">Instant-stack commands</div>
+                    <div class="opt-row-desc">Commands starting with these go straight to the Process Stack</div>
+                  </div>
+                  <div class="opt-inline">
+                    <input id="opt-kw-input" class="opt-input" placeholder="e.g. cargo watch" />
+                    <button id="opt-kw-add" class="glass-btn">Add</button>
+                  </div>
+                </div>
+                <div id="opt-keywords-tags" class="keyword-tags"></div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div class="opt-section">
-            <span class="opt-section-title">AI Agents</span>
-            <div style="font-size:11px; color:var(--text-muted);">
-              Let Claude Code and Antigravity run dev servers as pills you can see, and make their pills blink when they need you. Set up adds the InTerm MCP server to each installed agent and a Notification hook to Claude Code (settings.json is backed up first). InTerm never edits your repos.
+          <section class="opt-section">
+            <h3 class="opt-section-title">Window</h3>
+            <div class="opt-group">
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">Theme</div>
+                  <div class="opt-row-desc">Light or dark colors for the whole window</div>
+                </div>
+                <select id="opt-theme" class="opt-select">
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </div>
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">Backdrop</div>
+                  <div class="opt-row-desc">The Windows material behind the window</div>
+                </div>
+                <select id="opt-backdrop" class="opt-select">
+                  <option value="acrylic">Acrylic</option>
+                  <option value="mica">Mica</option>
+                  <option value="solid">Solid</option>
+                </select>
+              </div>
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">Flash the taskbar</div>
+                  <div class="opt-row-desc">When a pill is waiting for you and InTerm is in the background</div>
+                </div>
+                <select id="opt-flash-taskbar" class="opt-select">
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">Sound when a pill needs you</div>
+                  <div class="opt-row-desc">A short bell when a pill starts blinking, so an agent never sits idle while you look away</div>
+                </div>
+                <select id="opt-attention-sound" class="opt-select">
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
             </div>
-            <div class="opt-row">
-              <div>
-                <div>Connection</div>
+          </section>
+
+          <section class="opt-section">
+            <h3 class="opt-section-title">AI agents</h3>
+            <p class="opt-section-desc">Claude Code and Antigravity run dev servers as pills you can see, and their pills blink when they need you. Set up adds InTerm's MCP server and the <code>interm</code> skill (when to use pills) to each installed agent, and a notification hook to Claude Code, after backing up its settings. InTerm never edits your repos.</p>
+            <div class="opt-group">
+              <div class="opt-row">
                 <div id="opt-agent-status" class="agent-status">Checking…</div>
+                <div class="opt-inline">
+                  <button id="opt-agent-remove" class="glass-btn glass-btn-danger hidden">Remove</button>
+                  <button id="opt-agent-setup" class="glass-btn glass-btn-primary" disabled>Set up</button>
+                </div>
               </div>
-              <div class="agent-setup-actions">
-                <button id="opt-agent-remove" class="glass-btn hidden">Remove</button>
-                <button id="opt-agent-setup" class="glass-btn glass-btn-primary" disabled>Set up</button>
-              </div>
+              <details class="agent-manual">
+                <summary>${icon("chevron-right", 14)}<span>Manual setup and agent instructions</span></summary>
+                <div id="opt-agent-snippets" class="agent-snippets"></div>
+              </details>
             </div>
-            <details class="agent-manual">
-              <summary>Manual setup and agent instructions</summary>
-              <div id="opt-agent-snippets" class="agent-snippets"></div>
-            </details>
-          </div>
+          </section>
 
-          <div class="opt-section">
-            <span class="opt-section-title">Diagnostics &amp; Evaluation</span>
-            <div class="opt-row">
-              <div>
-                <div>Live DSA Inspector</div>
-                <div style="font-size:11px; color:var(--text-muted);">View real-time operation counters across all 6 /internal/dsa/ modules (Ctrl+Shift+I or :stats)</div>
+          <section class="opt-section">
+            <h3 class="opt-section-title">Diagnostics</h3>
+            <div class="opt-group">
+              <div class="opt-row">
+                <div class="opt-row-text">
+                  <div class="opt-row-label">DSA Inspector</div>
+                  <div class="opt-row-desc">Live operation counters for the six /internal/dsa/ structures</div>
+                </div>
+                <button id="opt-open-dsa" class="glass-btn">${icon("activity", 14)}<span>Open</span></button>
               </div>
-              <button id="opt-open-dsa" class="glass-btn glass-btn-primary">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 3v18h18"/><path d="M7 16l4-6 4 3 5-7"/>
-                </svg>
-                <span>Open DSA Inspector</span>
-              </button>
             </div>
-          </div>
+          </section>
 
-          <div class="opt-section">
-            <span class="opt-section-title">Keyboard Shortcuts</span>
-            <div class="opt-row" style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-secondary); flex-wrap:wrap; gap:8px;">
-              <span><strong>Ctrl+Enter</strong> Stack cmd</span>
-              <span><strong>Ctrl+1..9</strong> Toggle pill</span>
-              <span><strong>Shift+Esc</strong> Hide pill</span>
-              <span><strong>Ctrl+Tab</strong> Cycle pills</span>
-              <span><strong>Ctrl+W</strong> Close/Kill pill</span>
-              <span><strong>Ctrl+Shift+R</strong> Restart</span>
-              <span><strong>Ctrl+Shift+D</strong> Top alert</span>
-              <span><strong>Ctrl+,</strong> Menu</span>
-              <span><strong>Ctrl+Shift+I</strong> DSA</span>
+          <section class="opt-section">
+            <h3 class="opt-section-title">Keyboard shortcuts</h3>
+            <div class="opt-group opt-shortcuts">
+              ${SHORTCUTS.map(([keys, what]) => `<div class="opt-shortcut"><span class="opt-keys">${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span><span>${what}</span></div>`).join("")}
             </div>
-          </div>
+          </section>
         </div>
       </div>
     `;
@@ -254,6 +253,10 @@ export class OptionsMenu {
 
     this.renderAgentSnippets();
     void this.refreshAgentStatus();
+    void api.appVersion().then((v) => {
+      const el = document.getElementById("opt-app-version");
+      if (el) el.textContent = `InTerm ${v}`;
+    }).catch(() => undefined);
     this.bindStaticEvents();
   }
 
@@ -269,18 +272,21 @@ export class OptionsMenu {
       remove.disabled = true;
       return;
     }
-    const line = (name: string, a: AgentSetupStatus["claude"], withHook: boolean) => {
-      if (!a.installed) return `${name}: not installed`;
-      const parts = [a.mcp ? "✓ MCP" : "✗ MCP"];
-      if (withHook) parts.push(a.hook ? "✓ hook" : "✗ hook");
-      return `${name}: ${parts.join(", ")}${a.error ? ` (${a.error})` : ""}`;
+    const chip = (name: string, a: AgentSetupStatus["claude"], withHook: boolean): string => {
+      if (!a.installed) return `<span class="agent-chip off"><span class="agent-dot"></span>${name}: not installed</span>`;
+      const ok = a.mcp && a.skill && (!withHook || a.hook);
+      const parts = [a.mcp ? "MCP" : "no MCP"];
+      if (withHook) parts.push(a.hook ? "hook" : "no hook");
+      parts.push(a.skill ? "skill" : "no skill");
+      const err = a.error ? ` (${escapeHTML(a.error)})` : "";
+      return `<span class="agent-chip ${ok ? "ok" : "todo"}"><span class="agent-dot"></span>${name}: ${parts.join(", ")}${err}</span>`;
     };
-    label.textContent = `${line("Claude Code", st.claude, true)} · ${line("Antigravity", st.antigravity, false)}`;
+    label.innerHTML = chip("Claude Code", st.claude, true) + chip("Antigravity", st.antigravity, false);
     const any = st.claude.installed || st.antigravity.installed;
     const done = agentSetupDone(st);
     setup.disabled = !any || done;
     setup.textContent = done && any ? "Connected" : "Set up";
-    const connected = st.claude.mcp || st.claude.hook || st.antigravity.mcp;
+    const connected = st.claude.mcp || st.claude.hook || st.claude.skill || st.antigravity.mcp || st.antigravity.skill;
     remove.classList.toggle("hidden", !connected);
     remove.disabled = false;
   }
@@ -389,6 +395,11 @@ export class OptionsMenu {
     (document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       void saveNext({ flashTaskbarOnAttention: (e.target as HTMLSelectElement).value === "on" });
     });
+    (document.getElementById("opt-attention-sound") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const on = (e.target as HTMLSelectElement).value === "on";
+      if (on) playAttentionBell(); // preview the sound
+      void saveNext({ attentionSound: on });
+    });
     (document.getElementById("opt-new-pill-view") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       void saveNext({ newPillView: (e.target as HTMLSelectElement).value === "minimized" ? "minimized" : "maximize" });
     });
@@ -424,7 +435,7 @@ export class OptionsMenu {
     if (!listEl) return;
 
     if (this.bookmarks.length === 0) {
-      listEl.innerHTML = `<div style="color: var(--text-muted); font-size: 12px; padding: 6px 2px;">No saved workspaces yet. Bookmark the current directory or pick a folder above.</div>`;
+      listEl.innerHTML = `<div class="opt-empty">No saved workspaces yet. Bookmark the current folder or add one.</div>`;
       return;
     }
 
@@ -432,23 +443,25 @@ export class OptionsMenu {
       .map((b, idx) => {
         const isRenaming = this.renamingPath === b.path;
         const nameCell = isRenaming
-          ? `<div style="display:flex; gap:6px; align-items:center;">
-               <input class="opt-input" id="bm-rename-input" value="${escapeHTML(b.name)}" style="width:180px;" />
+          ? `<div class="opt-inline">
+               <input class="opt-input" id="bm-rename-input" value="${escapeHTML(b.name)}" />
                <button class="glass-btn glass-btn-primary" data-bm-save-rename="${idx}">Save</button>
              </div>`
-          : `<div class="workspace-item-name">${escapeHTML(b.name)}</div>`;
+          : `<div class="opt-row-label">${escapeHTML(b.name)}</div>`;
 
         return `
-          <div class="workspace-item">
-            <div class="workspace-item-info">
+          <div class="opt-row workspace-item">
+            <div class="opt-row-text">
               ${nameCell}
-              <div class="workspace-item-path" title="${escapeHTML(b.path)}">${escapeHTML(b.path)}</div>
+              <div class="opt-row-desc opt-path" title="${escapeHTML(b.path)}">${escapeHTML(b.path)}</div>
             </div>
-            <div class="workspace-item-actions">
-              <button class="glass-btn glass-btn-primary" data-bm-open="${idx}" title="Switch prompt to this workspace">Open</button>
-              <button class="glass-btn" data-bm-newwin="${idx}" title="Open in New Window">↗ New Window</button>
-              <button class="glass-btn" data-bm-rename="${idx}" title="Rename bookmark">Rename</button>
-              <button class="glass-btn glass-btn-danger" data-bm-remove="${idx}" title="Remove bookmark">×</button>
+            <div class="opt-inline">
+              <span class="row-actions">
+                <button class="icon-btn icon-btn-sm" data-bm-newwin="${idx}" title="Open in a new window" aria-label="Open in a new window">${icon("external-link", 14)}</button>
+                <button class="icon-btn icon-btn-sm" data-bm-rename="${idx}" title="Rename" aria-label="Rename">${icon("pencil", 14)}</button>
+                <button class="icon-btn icon-btn-sm danger" data-bm-remove="${idx}" title="Remove" aria-label="Remove">${icon("trash", 14)}</button>
+              </span>
+              <button class="glass-btn" data-bm-open="${idx}" title="Switch the prompt to this workspace">Open</button>
             </div>
           </div>
         `;
@@ -520,6 +533,8 @@ export class OptionsMenu {
 
     const flashSel = document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null;
     if (flashSel) flashSel.value = this.settings.flashTaskbarOnAttention === false ? "off" : "on";
+    const soundSel = document.getElementById("opt-attention-sound") as HTMLSelectElement | null;
+    if (soundSel) soundSel.value = this.settings.attentionSound === false ? "off" : "on";
     const viewSel = document.getElementById("opt-new-pill-view") as HTMLSelectElement | null;
     if (viewSel) viewSel.value = this.settings.newPillView === "minimized" ? "minimized" : "maximize";
 
@@ -529,7 +544,7 @@ export class OptionsMenu {
     tagsEl.innerHTML = (this.settings.instantStackKeywords ?? [])
       .map(
         (kw, idx) =>
-          `<span class="keyword-tag">${escapeHTML(kw)}<button data-kw-remove="${idx}" title="Remove">×</button></span>`,
+          `<span class="keyword-tag">${escapeHTML(kw)}<button data-kw-remove="${idx}" title="Remove" aria-label="Remove ${escapeHTML(kw)}">${icon("x", 12)}</button></span>`,
       )
       .join("");
 
@@ -546,6 +561,18 @@ export class OptionsMenu {
     });
   }
 }
+
+const SHORTCUTS: [string[], string][] = [
+  [["Ctrl", "Enter"], "Run in a new pill"],
+  [["Ctrl", "1–9"], "Show pill"],
+  [["Ctrl", "Tab"], "Next pill"],
+  [["Shift", "Esc"], "Hide pill"],
+  [["Ctrl", "W"], "Close pill"],
+  [["Ctrl", "Shift", "R"], "Restart pill"],
+  [["Ctrl", "Shift", "D"], "Pill that needs you"],
+  [["Ctrl", ","], "Options"],
+  [["Ctrl", "Shift", "I"], "DSA Inspector"],
+];
 
 function escapeHTML(str: string): string {
   return str

@@ -166,3 +166,47 @@ func TestInvalidSettingsLeftUntouched(t *testing.T) {
 		t.Fatal("the MCP registration is independent of the hook")
 	}
 }
+
+// TestSkillInstallUpdateRemove: setup installs the interm skill for both agents, rewrites an outdated copy,
+// and Uninstall removes only a skill that InTerm wrote.
+func TestSkillInstallUpdateRemove(t *testing.T) {
+	f := &fakeAgents{claude: true, agy: true}
+	s := f.setup(t)
+	if st := s.Status(); st.Claude.Skill || st.Antigravity.Skill || st.Done() {
+		t.Fatalf("fresh profile must report no skill, got %+v", st)
+	}
+	st := s.Install()
+	if !st.Claude.Skill || !st.Antigravity.Skill || !st.Done() {
+		t.Fatalf("Install must install the skill for both agents, got %+v", st)
+	}
+	for _, p := range []string{s.claudeSkillPath(), s.agySkillPath()} {
+		b, err := os.ReadFile(p)
+		if err != nil || !strings.Contains(string(b), "name: interm") || !strings.Contains(string(b), skillMarker) {
+			t.Fatalf("%s: unexpected skill file (%v)", p, err)
+		}
+	}
+
+	// an older version counts as missing and is rewritten
+	if err := os.WriteFile(s.claudeSkillPath(), []byte("---\nname: interm\nmetadata:\n  installed-by: InTerm\n---\nold\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if s.Status().Claude.Skill {
+		t.Fatal("an outdated skill must not count as installed")
+	}
+	if !s.Install().Claude.Skill {
+		t.Fatal("Install must rewrite an outdated skill")
+	}
+
+	// Uninstall removes InTerm's skill (and its folder) but never a foreign one with the same name
+	foreign := []byte("---\nname: interm\n---\nsomeone else's\n")
+	if err := os.WriteFile(s.agySkillPath(), foreign, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.Uninstall()
+	if _, err := os.Stat(filepath.Dir(s.claudeSkillPath())); !os.IsNotExist(err) {
+		t.Fatalf("Claude skill folder must be removed, stat err = %v", err)
+	}
+	if b, err := os.ReadFile(s.agySkillPath()); err != nil || string(b) != string(foreign) {
+		t.Fatal("a skill InTerm did not write must be left alone")
+	}
+}

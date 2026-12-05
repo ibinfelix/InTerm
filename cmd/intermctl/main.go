@@ -21,6 +21,7 @@ import (
 	"interm/internal/control"
 	"interm/internal/dsa"
 	"interm/internal/manager"
+	"interm/internal/version"
 )
 
 // Exit codes.
@@ -50,6 +51,7 @@ Usage:
   intermctl attention [--clear] [--reason TEXT]    mark (or clear) this pill as waiting for the user
   intermctl attention --hook                       same, for agent hooks: reads the hook's JSON from
                                                    stdin, never fails (e.g. a Claude Code Notification hook)
+  intermctl --version                              print the version
   intermctl mcp                                    run the InTerm MCP server over stdio, for AI agents:
                                                    claude mcp add --scope user interm -- intermctl mcp
 
@@ -69,10 +71,7 @@ type args struct {
 var valueFlags = map[string]bool{"status": true, "port": true, "cwd": true, "lines": true, "until": true,
 	"pattern": true, "timeout": true, "label": true, "reason": true}
 
-var boolFlags = map[string]bool{"json": true, "enter": true, "help": true, "clear": true, "hook": true}
-
-// version is reported to MCP clients.
-const version = "1.1.0-dev"
+var boolFlags = map[string]bool{"json": true, "enter": true, "help": true, "clear": true, "hook": true, "version": true}
 
 // parseArgs accepts flags anywhere (--k v, --k=v); "--" ends flag parsing.
 func parseArgs(in []string) (args, error) {
@@ -129,6 +128,10 @@ func run(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "intermctl: %v\n\n%s", err, usage)
 		return exitUsage
 	}
+	if a.flags["version"] != "" || (len(a.pos) > 0 && a.pos[0] == "version") {
+		fmt.Fprintf(stdout, "intermctl %s\n", version.String())
+		return exitOK
+	}
 	if len(a.pos) == 0 || a.flags["help"] != "" || a.pos[0] == "help" {
 		fmt.Fprint(stdout, usage)
 		if len(a.pos) == 0 && a.flags["help"] == "" {
@@ -143,7 +146,7 @@ func run(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case cmd == "mcp":
 		// FR-22 / D5: MCP over stdio. Tools report "not inside InTerm" themselves, so the agent's MCP
 		// registration works in every terminal.
-		srv := control.NewMCPServer(control.EnvDialer, version)
+		srv := control.NewMCPServer(control.EnvDialer, version.Version)
 		if err := srv.Run(context.Background(), &mcp.StdioTransport{}); err != nil && !errors.Is(err, io.EOF) {
 			fmt.Fprintf(stderr, "intermctl mcp: %v\n", err)
 			return exitError

@@ -21,8 +21,8 @@ interface PoolEntry {
 export const DARK_XTERM_THEME: ITheme = {
   background: "#00000000",
   foreground: "#eceff4",
-  cursor: "#6ee7ff",
-  selectionBackground: "rgba(110, 231, 255, 0.28)",
+  cursor: "#7b9fd4", // = --accent (dark), DESIGN_SYSTEM.md §3.4
+  selectionBackground: "rgba(123, 159, 212, 0.3)",
   black: "#1e222a",
   red: "#f87171",
   green: "#34d399",
@@ -45,7 +45,7 @@ export const DARK_XTERM_THEME: ITheme = {
 export const LIGHT_XTERM_THEME: ITheme = {
   background: "#00000000",
   foreground: "#343b58",
-  cursor: "#2e7de9",
+  cursor: "#2e7de9", // = --accent (light)
   cursorAccent: "#d5d6db",
   selectionBackground: "rgba(46, 125, 233, 0.24)",
   black: "#0f0f14",

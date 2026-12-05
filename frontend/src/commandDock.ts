@@ -43,6 +43,8 @@ export class CommandDock {
   private ghostEl: HTMLDivElement;
   private popoverEl: HTMLDivElement;
   private hintEl: HTMLSpanElement;
+  private hintMode = "";
+  private interactive = false;
 
   private history: string[] = [];
   private historyIdx = -1;
@@ -60,6 +62,7 @@ export class CommandDock {
     this.ghostEl = document.getElementById("dock-ghost") as HTMLDivElement;
     this.popoverEl = document.getElementById("fuzzy-popover") as HTMLDivElement;
     this.hintEl = document.getElementById("dock-hint") as HTMLSpanElement;
+    this.setHint("idle");
     this.bindEvents();
   }
 
@@ -82,6 +85,7 @@ export class CommandDock {
     this.popoverEl.classList.add("hidden");
     this.popoverEl.classList.remove("popover-entering");
     this.popoverEl.innerHTML = "";
+    this.setHint("idle");
   }
 
   public setValue(val: string): void {
@@ -90,9 +94,16 @@ export class CommandDock {
   }
 
   public setInteractiveStatus(active: boolean): void {
-    this.hintEl.textContent = active
-      ? "Interactive · q / Ctrl+C to exit"
-      : "Enter · Ctrl+Enter Stack";
+    this.interactive = active;
+    this.setHint(active ? "interactive" : "idle");
+  }
+
+  /** DESIGN_SYSTEM.md §4.5: one small keycap hint that follows what the dock is doing. */
+  private setHint(mode: "idle" | "ctrl" | "suggest" | "interactive"): void {
+    if (this.interactive && mode !== "interactive") mode = "interactive";
+    if (mode === this.hintMode) return;
+    this.hintMode = mode;
+    this.hintEl.innerHTML = HINTS[mode];
   }
 
   private clearAutocomplete(): void {
@@ -259,6 +270,7 @@ export class CommandDock {
       .join("");
 
     this.popoverEl.classList.remove("hidden");
+    this.setHint("suggest");
     if (animateOpen) {
       this.popoverEl.classList.add("popover-entering");
       this.popoverEl.addEventListener(
@@ -441,15 +453,11 @@ export class CommandDock {
         return;
       }
 
-      if (e.ctrlKey) {
-        this.hintEl.textContent = "Ctrl+Enter: Stack Immediately";
-      }
+      if (e.ctrlKey) this.setHint("ctrl");
     });
 
     this.inputEl.addEventListener("keyup", (e: KeyboardEvent) => {
-      if (!e.ctrlKey) {
-        this.hintEl.textContent = "Enter · Ctrl+Enter Stack";
-      }
+      if (!e.ctrlKey) this.setHint(this.popoverEl.classList.contains("hidden") ? "idle" : "suggest");
     });
   }
 
@@ -511,3 +519,11 @@ function escapeHTML(str: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
+
+const kbd = (k: string): string => `<kbd>${k}</kbd>`;
+const HINTS: Record<string, string> = {
+  idle: `${kbd("Enter")} run ${kbd("Ctrl")}${kbd("Enter")} stack ${kbd("@")} tag`,
+  ctrl: `${kbd("Ctrl")}${kbd("Enter")} stack now`,
+  suggest: `${kbd("Tab")} accept ${kbd("↑")}${kbd("↓")} choose`,
+  interactive: `${kbd("q")} or ${kbd("Ctrl")}${kbd("C")} exit`,
+};

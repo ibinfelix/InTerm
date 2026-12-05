@@ -5,7 +5,7 @@
 The **latest SRS revision** in `docs/` (`docs/SRS_Interm_v2.x.md`, currently **`v2.2`**, approved 2026-12-03) is the authoritative specification for **InTerm**. Older revisions are frozen history.
 - **Read the latest SRS, `docs/SPRINTS.md`, `CHANGELOG.md`, `docs/DEVIATIONS.md`, and `docs/BACKLOG.md` first** at the start of every session to align on requirements, the active milestone, current progress, approved spec changes, and pending ideas.
 - **Do not invent features** outside the current SRS revision, and do not silently drop or simplify any Functional Requirement (`FR-1` through the highest FR in the current revision).
-- If a requirement is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`** (`DEV-012+`).
+- If a requirement is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`** (`DEV-013+`).
 - **New feature ideas are not deviations.** Add them to `docs/BACKLOG.md` as `BL-xxx` and follow the intake pipeline in §2.
 
 ---
@@ -30,7 +30,7 @@ Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per 
 | Sprint | `Sprint 9` (`S9`) | 1–3 per milestone, each with an Exit Gate. |
 | Fix stage | `FS7` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
 | Requirement | `FR-23` | Added only via an SRS revision. |
-| Deviation | `DEV-012` | Only for genuine divergences from the current SRS. |
+| Deviation | `DEV-013` | Only for genuine divergences from the current SRS. |
 | Backlog | `BL-001` | Unscheduled ideas (`docs/BACKLOG.md`). |
 
 ### Release Workflow
@@ -75,7 +75,7 @@ Maintain `CHANGELOG.md` in the repository root as the cross-session audit trail.
 ### Current Status
 - **v1.0.0 released** (tag `v1.0.0` → `79564d6`): Milestones `M1`–`M5` (`FR-1`–`FR-17`) and Fix Stages `FS0`–`FS5`.
 - **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9`–`Sprint 13` are done; `Sprint 14` (M6C: UI design rework, `BL-003`) is next and always last before the release gate. `FS6` ships with 1.1.0. `94/94` Go `-race` tests pass across `internal/agentsetup`, `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
-- Deviations `DEV-001`–`DEV-011` are in `docs/DEVIATIONS.md` (`DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11; `DEV-010`: FR-22 caller identity falls back to process ancestry because pwsh 7 starts native commands outside the pill's job, S12; `DEV-011`: InTerm offers to register its MCP server and Claude hook with installed agents, first-launch toast + Options button, S13). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
+- Deviations `DEV-001`–`DEV-012` are in `docs/DEVIATIONS.md` (`DEV-012`: FR-6 attention bell, `attentionSound` setting, S14; `DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11; `DEV-010`: FR-22 caller identity falls back to process ancestry because pwsh 7 starts native commands outside the pill's job, S12; `DEV-011`: InTerm offers to register its MCP server and Claude hook with installed agents, first-launch toast + Options button, S13). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
 
 ### Build, Test & Hot-Reload Commands (Windows PowerShell 5.1)
 If `go` is not on `PATH` in a fresh shell session:

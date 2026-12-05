@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"interm/internal/agentsetup"
+	"interm/internal/version"
 )
 
 // DEV-011 (S13): connecting Claude Code and Antigravity to InTerm (MCP server + Claude Notification hook)
@@ -34,3 +35,6 @@ func (m *Manager) RemoveAgentSetup() agentsetup.Status {
 	defer agentSetupMu.Unlock()
 	return agentSetup.Uninstall()
 }
+
+// AppVersion is the release version shown in the Options Menu ("v1.1.0", or "dev" for unstamped builds; BL-009).
+func (m *Manager) AppVersion() string { return version.String() }

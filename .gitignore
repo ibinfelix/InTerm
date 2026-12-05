@@ -28,3 +28,6 @@ Thumbs.db
 *.swp
 *.swo
 *.log
+
+# S14 UI audit screenshots (scripts/ui-shots.ps1)
+/build/ui-shots/

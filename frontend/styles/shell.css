@@ -1,0 +1,904 @@
+/* S14 (BL-003): top bar, pills, window controls, workspace strip, dock, suggestions, shared buttons.
+   Spec: docs/DESIGN_SYSTEM.md §3.8 (Aero gloss), §4.1–4.5, efficiency rules §6.1.
+   - Liquid Glass material (clear fill, sheen, light-catching rim, depth) from static layers: free at rest.
+   - Bars sit in normal layout with nothing of the page behind them, so they get no backdrop-filter.
+     Only overlays (popovers, drawer, modals, toasts) blur.
+   - Only opacity and transform animate. The attention blink is the one infinite animation. */
+
+/* ---------- Shared: icons, glossy buttons, badges, keycaps ---------- */
+.icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* §4.1 the one button: Aero glass with a hard shine line */
+.glass-btn,
+.icon-btn,
+.quick-chip,
+.strip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 30px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-md);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shine);
+  color: var(--text-primary);
+  font: 500 var(--fs-body-sm) / var(--lh-body-sm) var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.glass-btn:hover,
+.icon-btn:hover,
+.quick-chip:hover,
+.strip-btn:hover,
+.strip-btn.open {
+  border-color: var(--gloss-border-hover);
+  background-color: var(--surface-active);
+}
+
+.glass-btn:active,
+.icon-btn:active,
+.quick-chip:active,
+.strip-btn:active {
+  background-image: none;
+  background-color: var(--surface-active);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.glass-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Primary: the accent under the same shine. At most one per surface. */
+.glass-btn-primary {
+  border-color: color-mix(in srgb, var(--accent) 70%, #000);
+  background: var(--gloss), var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.glass-btn-primary:hover {
+  border-color: var(--accent);
+  background: var(--gloss), color-mix(in srgb, var(--accent) 85%, #fff);
+}
+
+/* A finished primary action (e.g. "Connected") reads as a plain state, not a faded accent */
+.glass-btn-primary:disabled {
+  opacity: 1;
+  border-color: var(--gloss-border);
+  background: var(--gloss);
+  color: var(--text-tertiary);
+}
+
+/* Danger: neutral at rest, red glass on hover */
+.glass-btn-danger {
+  color: var(--status-error);
+}
+
+.glass-btn-danger:hover {
+  border-color: var(--status-error-line);
+  background: var(--gloss), var(--status-error-soft);
+}
+
+:is(.glass-btn, .icon-btn, .quick-chip, .strip-btn, .caption-btn, .pill-action-btn, .process-pill):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  font: 500 10px / 14px var(--font-ui);
+  text-align: center;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--status-running);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.status-dot.decision { background: var(--status-attention); }
+.status-dot.error,
+.status-dot.crashed { background: var(--status-error); }
+.status-dot.exited { background: var(--status-exited); }
+
+/* §4.10 badges: a status fill only when the badge is a status */
+.pill-port,
+.pill-tag,
+.pill-agent {
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-sm);
+  font: 500 var(--fs-caption) / 16px var(--font-mono);
+  white-space: nowrap;
+}
+
+.pill-port {
+  background: var(--status-running-soft);
+  color: var(--status-running);
+}
+
+.pill-tag {
+  background: var(--surface-active);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+}
+
+.pill-agent {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--status-agent-soft);
+  color: var(--status-agent);
+}
+
+/* ---------- §4.2–4.3 Top bar: the Process Stack (thick on purpose) ---------- */
+.top-bar {
+  --wails-draggable: drag;
+  app-region: drag;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 64px;
+  padding: 0 0 0 var(--space-7);
+  background: var(--surface-bar);
+  border-bottom: 1px solid var(--line-subtle);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+.top-bar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-primary);
+  font: 600 var(--fs-title) / var(--lh-title) var(--font-ui);
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  color: var(--accent);
+}
+
+/* Empty space in the Process Stack drags the window (Wails reads the computed --wails-draggable of the
+   element under the cursor); pills opt out, so clicking and drag-to-reorder still work. */
+.process-pills {
+  --pill-fade: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-1);
+  overflow-x: auto;
+}
+
+/* §3.2 edge fades (BL-002): topBar.ts toggles these only toward a side with more pills */
+.process-pills.fade-left {
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--pill-fade), #000 100%);
+}
+
+.process-pills.fade-right {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--pill-fade)), transparent 100%);
+}
+
+.process-pills.fade-left.fade-right {
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--pill-fade), #000 calc(100% - var(--pill-fade)), transparent 100%);
+}
+
+/* Options + caption buttons float in one glass capsule. With the frame extended into the client area
+   (guardrail 1), DWM still paints its own caption glyphs about 11-21 px from the top in the right-most
+   ~140 px. The capsule sits over exactly that spot (vertically centred in the 64 px bar, 12 px from the
+   right edge) on a near-opaque backing, so the ghost glyphs never show through. Keep it there. */
+.window-controls {
+  --wails-draggable: no-drag;
+  app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 164px;
+  height: 48px; /* taller than a pill: its top edge (y 8) clears the DWM maximize glyph (Round 9) */
+  margin-right: var(--space-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-lg);
+  /* the buttons' glass (gloss + light rim) over a frosted fill that is dense only where the ghost glyphs are */
+  background: var(--caption-sheen), var(--gloss), var(--caption-backing);
+  box-shadow: var(--gloss-shine);
+  flex-shrink: 0;
+}
+
+.window-controls .icon-btn,
+.caption-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: none;
+}
+
+.caption-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--text-primary);
+  font: 10px / 1 var(--font-caption);
+  cursor: pointer;
+}
+
+.window-controls .icon-btn:hover,
+.caption-btn:hover {
+  border-color: var(--gloss-border);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shine);
+}
+
+.caption-btn.caption-close:hover {
+  border-color: color-mix(in srgb, var(--caption-close) 70%, #000);
+  background: var(--gloss), var(--caption-close);
+  color: #fff;
+}
+
+.window-controls .icon-btn:active,
+.caption-btn:active {
+  background: var(--surface-active);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- §4.2 Pill: a glossy bubble ---------- */
+.process-pill {
+  --wails-draggable: no-drag;
+  app-region: no-drag;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 42px;
+  padding: 0 var(--space-3) 0 var(--space-6);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-full);
+  background: var(--gloss-bubble), var(--pill-tint, transparent);
+  box-shadow: var(--gloss-shine-bubble);
+  color: var(--text-primary);
+  font: var(--fs-body) / var(--lh-body) var(--font-ui);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease),
+    opacity var(--motion-base) var(--ease),
+    transform var(--motion-base) var(--ease);
+}
+
+/* Hover lifts the glass with a static inner tint (an inset shadow paints over the background, under the text) */
+.process-pill:hover {
+  box-shadow: var(--gloss-shine-bubble), inset 0 0 0 99px var(--surface-hover);
+}
+
+.process-pill.active {
+  --pill-tint: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.pill-idx {
+  color: var(--text-tertiary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-mono);
+}
+
+.pill-label {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* Elapsed time and the actions share one slot: hover swaps them, so no pill changes width */
+.pill-tail {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+
+.pill-tail > * {
+  grid-area: 1 / 1;
+}
+
+.pill-elapsed {
+  padding-right: var(--space-3);
+  color: var(--text-tertiary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--motion-fast) var(--ease);
+}
+
+.pill-quick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-fast) var(--ease), visibility 0s var(--motion-fast);
+}
+
+.process-pill:is(:hover, :focus-within, .active) .pill-quick-actions {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-fast) var(--ease), visibility 0s;
+}
+
+.process-pill:is(:hover, :focus-within, .active) .pill-elapsed {
+  opacity: 0;
+}
+
+.pill-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.pill-action-btn:hover {
+  border-color: var(--gloss-border);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shine);
+  color: var(--text-primary);
+}
+
+.pill-action-btn.danger:hover {
+  border-color: var(--status-error-line);
+  background: var(--gloss), var(--status-error);
+  color: #fff;
+}
+
+/* States tint the bubble under its shine; never a glow */
+.process-pill.exited {
+  color: var(--text-secondary);
+}
+
+.process-pill.exited .pill-label {
+  opacity: 0.75;
+}
+
+.process-pill:is(.crashed, .pulse-error) {
+  --pill-tint: var(--status-error-soft);
+  border-color: var(--status-error-line);
+}
+
+.process-pill:has(.pill-agent:not(.hidden)) {
+  border-color: var(--status-agent-line);
+}
+
+.process-pill.pulse-decision {
+  --pill-tint: var(--status-attention-soft);
+  border-color: var(--status-attention-line);
+}
+
+.process-pill.dragging {
+  opacity: 0.45;
+}
+
+.process-pill.fading-out {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+/* Drop indicator: a 2 px accent bar on the target side (no layout change) */
+.process-pill.drag-over-left::before,
+.process-pill.drag-over-right::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.process-pill.drag-over-left::before { left: -6px; }
+.process-pill.drag-over-right::before { right: -6px; }
+
+/* One overlay ring per pill drives every flash and blink: it only changes opacity (§6.1). */
+.process-pill::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--ring, var(--accent));
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.process-pill.pill-entering {
+  animation: pill-enter var(--motion-base) var(--ease);
+}
+
+@keyframes pill-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* FR-19: a background pill moved to the front flashes once */
+.process-pill.pill-activity::after {
+  animation: ring-flash 650ms var(--ease);
+}
+
+@keyframes ring-flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+
+/* FR-22: an agent's new pill blinks three times (never a takeover) */
+.process-pill.pill-agent-arrived::after {
+  animation: ring-blink-3 1300ms steps(1, end);
+}
+
+@keyframes ring-blink-3 {
+  0%, 30%, 60% { opacity: 1; }
+  15%, 45%, 75%, 100% { opacity: 0; }
+}
+
+/* FR-6: a pill waiting for the user blinks until handled: the only infinite animation */
+.process-pill.pulse-decision {
+  --ring: var(--status-attention);
+}
+
+.process-pill.pulse-decision::after {
+  animation: ring-blink 1.1s steps(1, end) infinite;
+}
+
+.process-pill.pulse-decision .status-dot {
+  animation: dot-blink 1.1s steps(1, end) infinite;
+}
+
+@keyframes ring-blink {
+  0% { opacity: 1; }
+  55% { opacity: 0; }
+}
+
+@keyframes dot-blink {
+  0% { opacity: 1; }
+  55% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .process-pill,
+  .process-pill::after,
+  .process-pill .status-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .process-pill.pulse-decision::after {
+    opacity: 1;
+  }
+}
+
+/* ---------- §4.4 Workspace strip: glass buttons ---------- */
+.workspace-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: 48px;
+  padding: 0 var(--space-6);
+  background: var(--surface-bar);
+  border-top: 1px solid var(--line-subtle);
+  font-size: var(--fs-body-sm);
+  flex-shrink: 0;
+  z-index: 22;
+}
+
+.workspace-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workspace-right,
+.quick-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.quick-chip.icon-only {
+  width: 30px;
+  padding: 0;
+  color: var(--text-secondary);
+}
+
+.cwd-badge {
+  min-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font: var(--fs-body-sm) / var(--lh-body-sm) var(--font-mono);
+}
+
+.git-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 28px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-full);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shine);
+  color: var(--text-secondary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-mono);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.git-branch { color: var(--text-primary); }
+.git-count-staged { color: var(--status-running); }
+.git-count-mod { color: var(--status-attention); }
+.git-count-untracked { color: var(--text-tertiary); }
+
+.git-count-sync {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+#chip-default-task span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-count-badge {
+  min-width: 18px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--surface-active);
+  color: var(--text-secondary);
+  font: 600 var(--fs-caption) / 16px var(--font-ui);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- §4.5 Dock (Round 1 style; 60 px tall to balance the 64 px Process Stack) ---------- */
+.command-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 var(--space-6);
+  background: var(--surface-bar);
+  border-top: 1px solid var(--line-subtle);
+  flex-shrink: 0;
+}
+
+.command-dock:focus-within {
+  border-top-color: var(--accent-line);
+}
+
+.dock-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.dock-chevron {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.command-dock:focus-within .dock-chevron {
+  color: var(--accent);
+}
+
+.dock-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+
+.dock-input,
+.dock-ghost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font: 15px / 36px var(--font-mono);
+  letter-spacing: 0;
+  white-space: pre;
+}
+
+.dock-ghost {
+  color: var(--text-tertiary);
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.dock-ghost .ghost-typed {
+  color: transparent;
+}
+
+.dock-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  caret-color: var(--accent);
+  z-index: 2;
+  user-select: text;
+}
+
+.dock-input::placeholder {
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+}
+
+.dock-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-tertiary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-ui);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dock-hint kbd + kbd {
+  margin-left: -2px;
+}
+
+/* §4.7 suggestions popover: an overlay above the terminal, so it may blur */
+.fuzzy-popover {
+  position: absolute;
+  left: 40px;
+  right: var(--space-6);
+  bottom: calc(100% + var(--space-4));
+  max-width: 720px;
+  padding: var(--space-2);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--elevation-1);
+  backdrop-filter: var(--blur-layer);
+  z-index: 35;
+}
+
+.fuzzy-popover.popover-entering {
+  animation: popover-up var(--motion-base) var(--ease);
+}
+
+.fuzzy-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  height: 28px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font: var(--fs-body) / var(--lh-body) var(--font-mono);
+  cursor: pointer;
+}
+
+.fuzzy-item:hover,
+.fuzzy-item.selected {
+  background: var(--surface-active);
+  color: var(--text-primary);
+}
+
+.fuzzy-match-char {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.fuzzy-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-tertiary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Source labels are words, not tinted chips */
+.fuzzy-badge {
+  color: var(--text-tertiary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-ui);
+}
+
+.fuzzy-badge.task { color: var(--text-secondary); }
+.fuzzy-badge.tag { color: var(--status-agent); }
+
+/* ---------- Narrow windows ---------- */
+@media (max-width: 1080px) {
+  #chip-vscode span,
+  #chip-explorer span {
+    display: none;
+  }
+}
+
+@media (max-width: 920px) {
+  #btn-workspaces > span:not(.ws-count-badge),
+  .dock-hint {
+    display: none;
+  }
+}
+
+/* ---------- §4.4 Saved workspaces: a collapsible stack of glass bubbles above the Workspaces button ---------- */
+.workspaces-bubbles {
+  position: absolute;
+  right: var(--space-6);
+  bottom: calc(100% + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 320px;
+  max-height: 380px;
+  padding: var(--space-2);
+  overflow-y: auto;
+  z-index: 44;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Bubbles float over terminal text, so they carry a raised backing under the glass (no per-bubble blur) */
+.ws-bubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 46px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-full);
+  background: var(--gloss-bubble), var(--surface-raised);
+  box-shadow: var(--gloss-shine-bubble);
+  color: var(--text-primary);
+  font: var(--fs-body-sm) / var(--lh-body-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease);
+}
+
+.ws-bubble:hover {
+  transform: translateX(-3px);
+  box-shadow: var(--gloss-shine-bubble), inset 0 0 0 99px var(--surface-hover);
+}
+
+.ws-bubble.active-ws {
+  border-color: var(--accent-line);
+  background: var(--gloss-bubble), linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface-raised);
+}
+
+.status-dot.current {
+  background: var(--accent);
+}
+
+.ws-bubble-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.ws-bubble.ws-bubble-action {
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 0 var(--space-5);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.ws-bubble.ws-bubble-action:hover {
+  transform: none;
+  color: var(--text-primary);
+}
+
+.ws-bubble-empty {
+  justify-content: center;
+  color: var(--text-tertiary);
+  cursor: default;
+}
+
+.ws-bubble-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ws-bubble-name,
+.ws-bubble-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-bubble-name {
+  font: 600 var(--fs-body) / var(--lh-body) var(--font-ui);
+}
+
+.ws-bubble-path {
+  color: var(--text-tertiary);
+  font: var(--fs-caption) / var(--lh-caption) var(--font-mono);
+}
+
+.ws-bubble-newwin {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease);
+}
+
+.ws-bubble:is(:hover, :focus-within) .ws-bubble-newwin {
+  opacity: 1;
+}
+
+.ws-bubble.bubble-entering {
+  animation: bubble-rise var(--motion-base) var(--ease) backwards;
+}
+
+.ws-bubble.bubble-leaving {
+  animation: bubble-fall 160ms var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes bubble-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+
+@keyframes bubble-fall {
+  to { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-bubble,
+  .ws-bubble.bubble-entering,
+  .ws-bubble.bubble-leaving {
+    animation: none;
+    transition: none;
+  }
+}

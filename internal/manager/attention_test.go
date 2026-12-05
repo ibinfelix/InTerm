@@ -238,15 +238,18 @@ func TestOldSettingsJSONKeepsNewDefaults(t *testing.T) {
 	if !s.FlashTaskbarOnAttention {
 		t.Fatal("flashTaskbarOnAttention missing from an old settings.json must default to on")
 	}
+	if !s.AttentionSound {
+		t.Fatal("attentionSound missing from an old settings.json must default to on (DEV-012)")
+	}
 	if s.AutoStackTimeoutMs != 2000 || s.WindowBackdrop != "mica" || s.Theme != "dark" || len(s.InstantStackKeywords) != 1 {
 		t.Fatalf("existing values must survive, got %+v", s)
 	}
 
 	// an explicit false is kept
-	if err := store.SaveSettingsJSON(map[string]any{"flashTaskbarOnAttention": false}); err != nil {
+	if err := store.SaveSettingsJSON(map[string]any{"flashTaskbarOnAttention": false, "attentionSound": false}); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := restoreSettings(store); s.FlashTaskbarOnAttention {
+	if s, _ := restoreSettings(store); s.FlashTaskbarOnAttention || s.AttentionSound {
 		t.Fatal("explicit false must be preserved")
 	}
 }

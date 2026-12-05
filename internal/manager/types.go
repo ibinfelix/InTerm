@@ -43,6 +43,9 @@ type Settings struct {
 	// FlashTaskbarOnAttention flashes the taskbar button while a pill awaits a decision and InTerm is not
 	// focused (FR-6, S10). Missing from pre-1.1 settings.json: loads as the default (on).
 	FlashTaskbarOnAttention bool `json:"flashTaskbarOnAttention"`
+	// AttentionSound plays a short bell when a pill starts waiting for the user (FR-6, DEV-012, S14).
+	// The sound is synthesized in the frontend. Missing from older settings.json: loads as on.
+	AttentionSound bool `json:"attentionSound"`
 	// NewPillView decides whether new pills open maximized in the main pane (FR-21, S11).
 	NewPillView NewPillView `json:"newPillView"`
 	// AgentSetupPrompted records that the first-launch "connect AI agents" prompt was answered or dismissed
@@ -77,6 +80,7 @@ func DefaultSettings() Settings {
 		WindowBackdrop:          BackdropAcrylic,
 		Theme:                   ThemeLight,
 		FlashTaskbarOnAttention: true,
+		AttentionSound:          true,
 		NewPillView:             NewPillMaximize,
 	}
 }

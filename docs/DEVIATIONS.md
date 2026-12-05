@@ -138,5 +138,22 @@ All post-Milestone 5 fix stages are labeled consistently as **`FS0`–`FS6`** (d
   - Options → AI Agents shows the per-agent state (MCP / hook) with **Set up** and **Remove** buttons. The copy buttons stay under "Manual setup and agent instructions".
   - A `settings.json` that isn't valid JSON is never rewritten; the hook entry is left out and the error is shown. Remove deletes only InTerm's own hook entry.
   - InTerm still never edits the user's repos (AGENTS.md / CLAUDE.md stays a copy button).
+  - **S14 addition (2026-12-05):** Set up also installs the `interm` skill (`internal/agentsetup/skill/SKILL.md`, embedded in the exe) into `~/.claude/skills/interm/` and `~/.gemini/config/skills/interm/`. It tells agents when to use pills instead of background shells, and how. An outdated copy counts as missing and is rewritten. Remove deletes it only if it carries InTerm's `installed-by` marker. Options and the first-launch toast show the skill state. Reason: in practice, agents connected through MCP alone still ran long builds and tests in their own shells.
 - **Reason / Trade-off:** The developer asked that installing InTerm also set up the MCP server and hooks, so agents use pills without manual steps. There is no installer, so a first-launch prompt plus a menu button gives the same result while keeping the user's consent for changes to their agent configs.
 - **Impact:** New package `internal/agentsetup` (tests use a fake CLI and a temp profile, never the real `~/.claude`); Manager bindings `AgentSetupStatus` / `SetUpAgents` / `RemoveAgentSetup`; new setting `agentSetupPrompted` (missing from older `settings.json` = false, so no format break).
+
+---
+
+## [DEV-012] — FR-6 Attention Bell
+- **Date:** 2026-12-05
+- **Status:** Active (developer-requested in S14)
+- **Release:** v1.1.0 (Milestone 6, Sprint 14)
+- **SRS Reference:** SRS v2.2, FR-6 (attention signals), FR-17 (Options Menu)
+- **Type:** Developer-Requested Change
+- **SRS requirement:** FR-6 signals a pill that needs the user visually (pill blink, taskbar flash). It has no sound.
+- **Deviation:**
+  - When a pill starts waiting for a decision (`AWAITING_DECISION`, the pill starts blinking), InTerm plays a short bell.
+  - It rings only on the transition into waiting. Pills that are already waiting at startup or reload don't ring. Several pills that start waiting within 1.5 s ring once.
+  - New setting `attentionSound` (Options → Window → "Sound when a pill needs you"), default on. Choosing On plays the bell as a preview.
+- **Reason / Trade-off:** The developer wants to hear when an agent is idle and waiting while not looking at the screen. The bell is synthesized with Web Audio (`frontend/src/sound.ts`): no sound files and no dependencies. Each bell opens its own `AudioContext` and closes it after about 1.8 s, so no audio thread runs between bells.
+- **Impact:** `frontend/src/sound.ts` (new), `topBar.ts` (`onAttentionStart` callback), `main.ts`, `optionsMenu.ts`, `api.ts`; `internal/manager/types.go` gains `AttentionSound` (missing from an older `settings.json` = on, so no format break, covered by `TestOldSettingsJSONKeepsNewDefaults`).

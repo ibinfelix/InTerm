@@ -16,6 +16,10 @@
            pointed at it, so CSS/TS edits reload live. Runs until Vite is stopped.
     capture  stop + build + launch with raw PTY capture on (INTERM_CAPTURE_DIR = build\bin\captures),
              for recording AI agent output as scanner test fixtures (S10, BL-005).
+    promote  Build a version-stamped release InTerm.exe + intermctl.exe into build\bin\ (your daily
+             "stable" InTerm). The current pair is kept as InTerm.prev.exe / intermctl.prev.exe for
+             rollback. Refuses while the stable InTerm.exe is running: close it first (closing it ends
+             its pills). -Version sets the stamp (default 1.1.0-rc.1, BL-009).
 
   Running from inside InTerm.dev.exe (e.g. its own Tasks popover) is supported for build/run/capture.
   Closing the dev window kills every process it started (FR-9 job objects), including this script, so
@@ -25,8 +29,9 @@
 #>
 param(
   [Parameter(Position = 0)]
-  [ValidateSet("stop", "build", "launch", "run", "hot", "capture")]
-  [string]$Mode = "run"
+  [ValidateSet("stop", "build", "launch", "run", "hot", "capture", "promote")]
+  [string]$Mode = "run",
+  [string]$Version = "1.1.0-rc.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -109,7 +114,17 @@ function Build-Go {
     # FR-22: intermctl.exe next to the exe; InTerm puts this folder on every pill's PATH
     $Ctl = Join-Path (Split-Path $Exe) "intermctl.exe"
     Write-Step "Building $Ctl"
-    Invoke-Native "intermctl build" { go build -o $Ctl ./cmd/intermctl }
+    # intermctl.exe is shared with the stable InTerm.exe (agents call it from PATH), so stamp it like promote does
+    # Build beside it, then swap by rename: an agent's "intermctl mcp" may hold the current file open.
+    $CtlNew = Join-Path (Split-Path $Exe) "intermctl.build-tmp.exe"
+    Invoke-Native "intermctl build" { go build -trimpath -ldflags="-s -w -X interm/internal/version.Version=$Version" -o $CtlNew ./cmd/intermctl }
+    if (Test-Path $Ctl) {
+      $CtlOld = Join-Path (Split-Path $Exe) "intermctl.old.exe"
+      Remove-Item -Force $CtlOld -ErrorAction SilentlyContinue
+      if (Test-Path $CtlOld) { $CtlOld = Join-Path (Split-Path $Exe) "intermctl.old-$(Get-Date -Format yyyyMMddHHmmss).exe" }
+      Move-Item $Ctl $CtlOld
+    }
+    Move-Item $CtlNew $Ctl
   } finally { Pop-Location }
 }
 
@@ -133,7 +148,46 @@ function Wait-DevServer([int]$TimeoutSeconds = 60) {
   throw "Vite dev server did not start on port 5173 within $TimeoutSeconds s."
 }
 
+# BL-009: replace the stable build\bin\InTerm.exe with a stamped release build, keeping a rollback copy.
+function Invoke-Promote {
+  $stable = Get-Process -Name "InTerm" -ErrorAction SilentlyContinue
+  if ($stable) {
+    throw "The stable InTerm.exe is running (PID $(@($stable.Id) -join ', ')). Close it first (that ends its pills), then run 'promote' from VS Code, a PowerShell window or InTerm.dev.exe."
+  }
+  $bin = Join-Path $Root "build\bin"
+  New-Item -ItemType Directory -Force -Path $bin | Out-Null
+  Build-Frontend
+  Initialize-GoPath
+  $ldVersion = "-X interm/internal/version.Version=$Version"
+  $newGui = Join-Path $bin "InTerm.promote-tmp.exe"
+  $newCtl = Join-Path $bin "intermctl.promote-tmp.exe"
+  Push-Location $Root
+  try {
+    Write-Step "Building InTerm.exe $Version (release flags)"
+    Invoke-Native "Go build" { go build -trimpath -ldflags="-s -w -H windowsgui $ldVersion" -o $newGui . }
+    Write-Step "Building intermctl.exe $Version"
+    Invoke-Native "intermctl build" { go build -trimpath -ldflags="-s -w $ldVersion" -o $newCtl ./cmd/intermctl }
+  } finally { Pop-Location }
+  foreach ($pair in @(@("InTerm.exe", $newGui), @("intermctl.exe", $newCtl))) {
+    $target = Join-Path $bin $pair[0]
+    if (Test-Path $target) {
+      # Rename, don't copy: Windows lets a running exe be renamed but not overwritten (an agent's
+      # "intermctl mcp" keeps build\bin\intermctl.exe open). The renamed copy keeps running.
+      $prev = Join-Path $bin ($pair[0] -replace "\.exe$", ".prev.exe")
+      Remove-Item -Force $prev -ErrorAction SilentlyContinue
+      if (Test-Path $prev) { $prev = Join-Path $bin ($pair[0] -replace "\.exe$", ".prev-$(Get-Date -Format yyyyMMddHHmmss).exe") }
+      Move-Item $target $prev
+      Write-Step "Kept the previous $($pair[0]) as $(Split-Path -Leaf $prev)"
+    }
+    Move-Item $pair[1] $target
+  }
+  Write-Step "Promoted $Version. Start build\bin\InTerm.exe as usual. Roll back by copying the *.prev.exe files over it."
+}
+
 switch ($Mode) {
+  "promote" {
+    Invoke-Promote
+  }
   "stop" {
     Stop-DevInstance
   }

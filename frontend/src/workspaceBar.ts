@@ -1,3 +1,4 @@
+import { icon } from "./icons";
 import type { GitStatus, TaskNode, WorkspaceBookmark, WorkspaceState } from "./api";
 
 export interface WorkspaceBarCallbacks {
@@ -11,10 +12,10 @@ export interface WorkspaceBarCallbacks {
   onPickAndBookmark: () => Promise<WorkspaceBookmark[]>;
 }
 
-const ICON_VSCODE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`;
-const ICON_EXPLORER = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
-const ICON_PLAY = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-const ICON_TASKS = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`;
+const ICON_VSCODE = icon("code");
+const ICON_EXPLORER = icon("folder");
+const ICON_PLAY = icon("play", 14);
+const ICON_TASKS = icon("list");
 
 /**
  * Workspace Status & Quick-Action Strip (Section 3.2, FR-13..FR-16, FS1):
@@ -163,12 +164,12 @@ export class WorkspaceBar {
       return;
     }
 
-    const parts: string[] = [`<span>⎇ ${escapeHTML(git.branch || "HEAD")}</span>`];
-    if (git.staged > 0) parts.push(`<span class="git-count-staged" title="Staged">+${git.staged}</span>`);
-    if (git.modified > 0) parts.push(`<span class="git-count-mod" title="Modified">~${git.modified}</span>`);
-    if (git.untracked > 0) parts.push(`<span class="git-count-untracked" title="Untracked">?${git.untracked}</span>`);
-    if (git.ahead > 0) parts.push(`<span class="git-count-sync" title="Ahead">↑${git.ahead}</span>`);
-    if (git.behind > 0) parts.push(`<span class="git-count-sync" title="Behind">↓${git.behind}</span>`);
+    const parts: string[] = [`${icon("git-branch", 14)}<span class="git-branch">${escapeHTML(git.branch || "HEAD")}</span>`];
+    if (git.staged > 0) parts.push(`<span class="git-count-staged" title="${git.staged} staged">+${git.staged}</span>`);
+    if (git.modified > 0) parts.push(`<span class="git-count-mod" title="${git.modified} modified">~${git.modified}</span>`);
+    if (git.untracked > 0) parts.push(`<span class="git-count-untracked" title="${git.untracked} untracked">?${git.untracked}</span>`);
+    if (git.ahead > 0) parts.push(`<span class="git-count-sync" title="${git.ahead} ahead">${icon("arrow-up", 12)}${git.ahead}</span>`);
+    if (git.behind > 0) parts.push(`<span class="git-count-sync" title="${git.behind} behind">${icon("arrow-down", 12)}${git.behind}</span>`);
 
     this.gitEl.innerHTML = parts.join("");
     this.gitEl.classList.remove("hidden");
@@ -192,37 +193,27 @@ export class WorkspaceBar {
     const normCurrent = this.currentCwd.toLowerCase().replace(/[\\/]+$/, "");
     const bubbles: string[] = [];
 
-    // Action bubble at top of floating stack for quick bookmarking
+    // Actions first (top of the stack), then one bubble per saved workspace. Same width for all.
     bubbles.push(`
-      <div class="ws-bubble ws-bubble-action${animate ? " bubble-entering" : ""}" style="${animate ? "animation-delay: 80ms;" : ""}" data-ws-action="bookmark-current" title="Bookmark ${escapeHTML(this.currentCwd)}">
-        <span>+ Bookmark Current</span>
-      </div>
-      <div class="ws-bubble ws-bubble-action${animate ? " bubble-entering" : ""}" style="${animate ? "animation-delay: 45ms;" : ""}" data-ws-action="pick-folder" title="Pick a folder to bookmark">
-        <span>📁 Pick Folder…</span>
+      <div class="ws-bubble-actions">
+        <button class="ws-bubble ws-bubble-action" data-ws-action="bookmark-current" title="Bookmark ${escapeHTML(this.currentCwd)}">${icon("plus", 14)}<span>Bookmark current</span></button>
+        <button class="ws-bubble ws-bubble-action" data-ws-action="pick-folder" title="Pick a folder to bookmark">${icon("folder", 14)}<span>Add folder…</span></button>
       </div>
     `);
 
     if (this.bookmarks.length === 0) {
-      bubbles.push(`
-        <div class="ws-bubble${animate ? " bubble-entering" : ""}" style="cursor:default; opacity:0.78;">
-          <span style="font-size:12px; color:var(--text-secondary);">No saved workspaces yet</span>
-        </div>
-      `);
+      bubbles.push(`<div class="ws-bubble ws-bubble-empty">No saved workspaces yet</div>`);
     } else {
       this.bookmarks.forEach((b, idx) => {
         const isCurrent = b.path.toLowerCase().replace(/[\\/]+$/, "") === normCurrent;
-        const delayMs = animate ? Math.min(180, (this.bookmarks.length - idx) * 28) : 0;
         bubbles.push(`
-          <div class="ws-bubble${isCurrent ? " active-ws" : ""}${animate ? " bubble-entering" : ""}"
-               style="${animate ? `animation-delay:${delayMs}ms;` : ""}"
-               data-ws-idx="${idx}"
-               title="Switch to ${escapeHTML(b.name)} (${escapeHTML(b.path)})">
-            <span class="status-dot${isCurrent ? "" : " exited"}"></span>
+          <div class="ws-bubble${isCurrent ? " active-ws" : ""}" data-ws-idx="${idx}" title="Switch to ${escapeHTML(b.name)}">
+            <span class="status-dot${isCurrent ? " current" : " exited"}"></span>
             <div class="ws-bubble-text">
               <span class="ws-bubble-name">${escapeHTML(b.name)}</span>
               <span class="ws-bubble-path">${escapeHTML(b.path)}</span>
             </div>
-            <button class="ws-bubble-newwin" data-ws-newwin="${idx}" title="Open in New Window">↗</button>
+            <button class="pill-action-btn ws-bubble-newwin" data-ws-newwin="${idx}" title="Open in a new window" aria-label="Open in a new window">${icon("external-link", 14)}</button>
           </div>
         `);
       });
@@ -232,7 +223,11 @@ export class WorkspaceBar {
     this.wsBubblesEl.classList.remove("hidden");
 
     if (animate) {
-      this.wsBubblesEl.querySelectorAll<HTMLElement>(".bubble-entering").forEach((el) => {
+      // Rise from the Workspaces button: the bottom bubble first (stagger set here, not in markup)
+      const rows = Array.from(this.wsBubblesEl.querySelectorAll<HTMLElement>(".ws-bubble"));
+      rows.forEach((el, i) => {
+        el.style.animationDelay = `${Math.min(180, (rows.length - 1 - i) * 28)}ms`;
+        el.classList.add("bubble-entering");
         el.addEventListener("animationend", () => el.classList.remove("bubble-entering"), { once: true });
       });
     }
@@ -343,7 +338,7 @@ export class WorkspaceBar {
 
   private renderChips(): void {
     if (this.chipsDismissed) {
-      this.chipsEl.innerHTML = `<button id="chip-restore" class="quick-chip icon-only" title="Show Quick Actions">⋯</button>`;
+      this.chipsEl.innerHTML = `<button id="chip-restore" class="quick-chip icon-only" title="Show quick actions" aria-label="Show quick actions">${icon("ellipsis")}</button>`;
       document.getElementById("chip-restore")?.addEventListener("click", () => {
         this.chipsDismissed = false;
         this.renderChips();
@@ -358,23 +353,23 @@ export class WorkspaceBar {
 
     if (defaultTask) {
       chips.push(
-        `<button id="chip-default-task" class="quick-chip default-task" title="Run default VS Code task: ${escapeHTML(defaultTask)}">${ICON_PLAY}<span>${escapeHTML(defaultTask)}</span></button>`,
+        `<button id="chip-default-task" class="quick-chip default-task" title="Run the default task: ${escapeHTML(defaultTask)}">${ICON_PLAY}<span>${escapeHTML(defaultTask)}</span></button>`,
       );
     }
     if (tasks.length > 0) {
       chips.push(
-        `<button id="chip-all-tasks" class="quick-chip tasks-btn" title="Browse & run all ${tasks.length} detected VS Code tasks">${ICON_TASKS}<span>Tasks (${tasks.length})</span></button>`,
+        `<button id="chip-all-tasks" class="quick-chip tasks-btn" title="VS Code tasks">${ICON_TASKS}<span>Tasks</span><span class="ws-count-badge">${tasks.length}</span></button>`,
       );
     }
     if (info?.hasWorkspace || info?.hasVSCode) {
       chips.push(
-        `<button id="chip-vscode" class="quick-chip" title="Open workspace in VS Code (code .)">${ICON_VSCODE}<span>Code</span></button>`,
+        `<button id="chip-vscode" class="quick-chip" title="Open in VS Code">${ICON_VSCODE}<span>Code</span></button>`,
       );
     }
     chips.push(
-      `<button id="chip-explorer" class="quick-chip" title="Open current directory in File Explorer (explorer .)">${ICON_EXPLORER}<span>Explorer</span></button>`,
+      `<button id="chip-explorer" class="quick-chip" title="Open in File Explorer">${ICON_EXPLORER}<span>Explorer</span></button>`,
     );
-    chips.push(`<button id="chip-dismiss" class="quick-chip icon-only" title="Hide Quick-Action Chips">×</button>`);
+    chips.push(`<button id="chip-dismiss" class="quick-chip icon-only" title="Hide quick actions" aria-label="Hide quick actions">${icon("eye-off")}</button>`);
 
     this.chipsEl.innerHTML = chips.join("");
 

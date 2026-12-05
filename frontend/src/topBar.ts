@@ -1,4 +1,5 @@
 import type { ProcessStatePayload } from "./api";
+import { icon } from "./icons";
 
 export interface TopBarCallbacks {
   onFocus: (processId: string) => void;
@@ -6,6 +7,7 @@ export interface TopBarCallbacks {
   onRestart: (processId: string) => void;
   onKillOrDismiss: (processId: string) => void;
   onReorder: (sourceId: string, targetId: string, after: boolean) => void;
+  onAttentionStart?: (processId: string) => void; // a pill just started blinking (FR-6 bell, DEV-012)
 }
 
 /**
@@ -27,6 +29,7 @@ export class TopBar {
   private ticker: number;
   private sizeObserver: ResizeObserver;
   private fadeFrame = 0;
+  private restoring = false; // setAll (startup / reload): pills already waiting don't ring
 
   constructor(callbacks: TopBarCallbacks) {
     this.callbacks = callbacks;
@@ -66,7 +69,12 @@ export class TopBar {
       this.items.set(item.process.id, item);
       this.order.push(item.process.id);
     }
-    this.reconcile(false);
+    this.restoring = true;
+    try {
+      this.reconcile(false);
+    } finally {
+      this.restoring = false;
+    }
   }
 
   public upsert(payload: ProcessStatePayload): void {
@@ -233,10 +241,12 @@ export class TopBar {
       <span class="pill-label" data-role="label"></span>
       <span class="pill-port hidden" data-role="port"></span>
       <span class="pill-agent hidden" data-role="agent">agent</span>
-      <span class="pill-elapsed" data-role="elapsed"></span>
-      <span class="pill-quick-actions">
-        <button class="pill-action-btn" data-action="restart" title="Restart (Ctrl+Shift+R)">↻</button>
-        <button class="pill-action-btn danger" data-action="kill" title="Close / Kill (Ctrl+W or Right-Click)">×</button>
+      <span class="pill-tail">
+        <span class="pill-elapsed" data-role="elapsed"></span>
+        <span class="pill-quick-actions">
+          <button class="pill-action-btn" data-action="restart" title="Restart (Ctrl+Shift+R)" aria-label="Restart">${icon("rotate-cw", 14)}</button>
+          <button class="pill-action-btn danger" data-action="kill" title="Close (Ctrl+W or right-click)" aria-label="Close">${icon("x", 14)}</button>
+        </span>
       </span>
     `;
 
@@ -333,12 +343,16 @@ export class TopBar {
   ): void {
     const p = payload.process;
 
-    pill.title = `${p.command}\nCWD: ${p.cwd}\nStatus: ${p.status}${payload.urgencyReason ? `\nAttention: ${payload.urgencyReason}` : ""}\nLeft-click: Toggle · Right-click: Close/Kill · Drag: Reorder`;
+    pill.title = `${p.command}\n${p.cwd}${payload.urgencyReason ? `\n${payload.urgencyReason}` : ""}\nClick: show · Double-click: maximize · Right-click: close · Drag: reorder`;
 
     pill.classList.toggle("active", this.activeId === p.id);
     pill.classList.toggle("exited", p.status === "EXITED");
     pill.classList.toggle("crashed", p.status === "CRASHED");
-    pill.classList.toggle("pulse-decision", p.status === "RUNNING" && payload.urgency === "AWAITING_DECISION");
+    const waiting = p.status === "RUNNING" && payload.urgency === "AWAITING_DECISION";
+    if (waiting && !pill.classList.contains("pulse-decision") && !this.restoring) {
+      this.callbacks.onAttentionStart?.(p.id);
+    }
+    pill.classList.toggle("pulse-decision", waiting);
     pill.classList.toggle("pulse-error", payload.urgency === "ERROR" || payload.urgency === "CONFLICT");
 
     const dot = pill.querySelector<HTMLElement>('[data-role="dot"]');
@@ -395,7 +409,7 @@ export class TopBar {
 
     const killBtn = pill.querySelector<HTMLButtonElement>('[data-action="kill"]');
     if (killBtn) {
-      killBtn.title = p.status === "RUNNING" ? "Kill Process (Ctrl+W or Right-Click)" : "Dismiss Pill (Ctrl+W or Right-Click)";
+      killBtn.title = p.status === "RUNNING" ? "Stop (Ctrl+W or right-click)" : "Dismiss (Ctrl+W or right-click)";
     }
   }
 

@@ -1,5 +1,9 @@
+import { playAttentionBell } from "./sound";
 import "@xterm/xterm/css/xterm.css";
 import "../styles/glass.css";
+import "../styles/tokens.css";
+import "../styles/shell.css";
+import "../styles/modals.css";
 
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -73,6 +77,17 @@ function applyAppearance(
     pool.setTheme(theme);
   }
 }
+
+// The banner's "InTerm" in the theme accent (--accent), as a 24-bit SGR sequence (was a fixed cyan).
+function accentSgr(): string {
+  const hex = getComputedStyle(document.body).getPropertyValue("--accent").trim();
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return "\x1b[1m";
+  return `\x1b[1;38;2;${parseInt(m[1], 16)};${parseInt(m[2], 16)};${parseInt(m[3], 16)}m`;
+}
+
+// FR-6 / DEV-012: bell when a pill starts waiting (Options → Window → "Sound when a pill needs you")
+let attentionSoundOn = true;
 
 async function bootstrap(): Promise<void> {
   const hostEl = document.getElementById("main-terminal-mount") as HTMLDivElement;
@@ -299,6 +314,9 @@ async function bootstrap(): Promise<void> {
     onRestart: (id) => void restartProcess(id),
     onKillOrDismiss: (id) => void killOrDismissProcess(id),
     onReorder: (sourceId, targetId, after) => void api.reorderProcess(sourceId, targetId, after),
+    onAttentionStart: () => {
+      if (attentionSoundOn) playAttentionBell(); // FR-6 / DEV-012
+    },
   });
 
   drawer = new GlassDrawer(pool, {
@@ -325,6 +343,7 @@ async function bootstrap(): Promise<void> {
       windowBackdrop: "acrylic",
       theme: "light",
       flashTaskbarOnAttention: true,
+      attentionSound: true,
       newPillView: "maximize",
       agentSetupPrompted: false,
     },
@@ -573,9 +592,24 @@ async function bootstrap(): Promise<void> {
     true,
   );
 
-  // Top bar & frameless window controls (Menu button now lives in top bar; DSA Inspector is inside Menu)
+  // Top bar: options button and Windows caption buttons (DESIGN_SYSTEM.md §4.3)
   document.getElementById("btn-min")?.addEventListener("click", () => void api.minimize());
   document.getElementById("btn-max")?.addEventListener("click", () => void api.toggleMaximize());
+  // Windows caption glyphs: Maximize (E922) becomes Restore (E923) while maximized. Checked on resize only.
+  const btnMax = document.getElementById("btn-max");
+  const syncMaxGlyph = async (): Promise<void> => {
+    const max = await api.isMaximized().catch(() => false);
+    if (!btnMax) return;
+    btnMax.textContent = max ? "" : "";
+    btnMax.title = max ? "Restore" : "Maximize";
+    btnMax.setAttribute("aria-label", btnMax.title);
+  };
+  let maxGlyphTimer = 0;
+  window.addEventListener("resize", () => {
+    window.clearTimeout(maxGlyphTimer);
+    maxGlyphTimer = window.setTimeout(() => void syncMaxGlyph(), 120);
+  });
+  void syncMaxGlyph();
   document.getElementById("btn-close")?.addEventListener("click", () => void api.closeWindow());
 
   // Subscribe to backend events
@@ -639,6 +673,7 @@ async function bootstrap(): Promise<void> {
     if (!settings) return;
     applyAppearance(settings, mainTerm, pool);
     optionsMenu.setSettings(settings);
+    attentionSoundOn = settings.attentionSound !== false;
   });
 
   api.on<ProcessStatePayload>("process:added", (payload) => {
@@ -718,7 +753,7 @@ async function bootstrap(): Promise<void> {
       <div class="toast-title">Connect ${escapeHTML(found.join(" and "))} to InTerm?</div>
       <div class="toast-body agent-toast-body">
         Agents will run dev servers as pills you can see, and pills blink when an agent needs your permission.
-        Adds the InTerm MCP server${st.claude.installed ? " and a Claude Code notification hook" : ""}. You can remove it in Options → AI Agents.
+        Adds the InTerm MCP server and its skill${st.claude.installed ? ", plus a Claude Code notification hook" : ""}. You can remove it in Options → AI Agents.
       </div>
       <div class="toast-actions">
         <button id="agent-setup-yes" class="glass-btn glass-btn-primary">Set up</button>
@@ -758,6 +793,7 @@ async function bootstrap(): Promise<void> {
     dock.setHistory(state.history ?? []);
     if (state.settings) {
       applyAppearance(state.settings, mainTerm, pool);
+      attentionSoundOn = state.settings.attentionSound !== false;
       optionsMenu.setState(state.settings, state.workspace?.bookmarks ?? [], state.cwd);
     }
     if (state.workspace) {
@@ -773,7 +809,7 @@ async function bootstrap(): Promise<void> {
     if (state.settings && !state.settings.agentSetupPrompted) void promptAgentSetup();
 
     writelnMain(
-      `\x1b[38;5;81mInTerm\x1b[0m · Shell: \x1b[32m${state.shell.kind}\x1b[0m (${state.shell.path})`,
+      `${accentSgr()}InTerm\x1b[0m · Shell: \x1b[32m${state.shell.kind}\x1b[0m (${state.shell.path})`,
     );
     writelnMain(`\x1b[90mWorking Directory: ${state.cwd}\x1b[0m`);
     if (state.workspace?.tasks?.length) {

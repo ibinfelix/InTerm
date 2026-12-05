@@ -40,6 +40,7 @@ export interface Settings {
   windowBackdrop: "acrylic" | "mica" | "solid";
   theme: "light" | "dark";
   flashTaskbarOnAttention: boolean;
+  attentionSound: boolean; // FR-6 / DEV-012
   newPillView: "maximize" | "minimized"; // FR-21
   agentSetupPrompted: boolean; // DEV-011
 }
@@ -49,6 +50,7 @@ export interface AgentStatus {
   installed: boolean;
   mcp: boolean;
   hook: boolean;
+  skill: boolean; // the current "interm" skill is installed (S14)
   error?: string;
 }
 
@@ -58,8 +60,8 @@ export interface AgentSetupStatus {
 }
 
 export function agentSetupDone(st: AgentSetupStatus): boolean {
-  const c = !st.claude.installed || (st.claude.mcp && st.claude.hook);
-  const a = !st.antigravity.installed || st.antigravity.mcp;
+  const c = !st.claude.installed || (st.claude.mcp && st.claude.hook && st.claude.skill);
+  const a = !st.antigravity.installed || (st.antigravity.mcp && st.antigravity.skill);
   return c && a;
 }
 
@@ -328,6 +330,7 @@ export const api = {
     Call.ByName(`${SVC}.ReorderProcess`, sourceId, targetId, after),
   killAllAndExit: (): Promise<void> => Call.ByName(`${SVC}.KillAllAndExit`),
   getSettings: (): Promise<Settings> => Call.ByName(`${SVC}.GetSettings`),
+  appVersion: (): Promise<string> => Call.ByName(`${SVC}.AppVersion`),
   agentSetupStatus: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.AgentSetupStatus`),
   setUpAgents: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.SetUpAgents`),
   removeAgentSetup: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.RemoveAgentSetup`),
@@ -353,9 +356,10 @@ export const api = {
   openWorkspaceInNewWindow: (path: string): Promise<void> =>
     Call.ByName(`${SVC}.OpenWorkspaceInNewWindow`, path),
 
-  // Window controls for frameless chrome
+  // Window controls for the frameless window
   minimize: () => Window.Minimise(),
   toggleMaximize: () => Window.ToggleMaximise(),
+  isMaximized: (): Promise<boolean> => Window.IsMaximised(),
   closeWindow: () => Window.Close(),
 
   // Event subscription helper
