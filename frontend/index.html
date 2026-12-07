@@ -40,7 +40,7 @@
               <span id="takeover-elapsed" class="drawer-elapsed"></span>
             </div>
             <div class="drawer-actions">
-              <button id="takeover-minimize" class="glass-btn" title="Back to Main Terminal (Shift+Esc)">⤡ Minimize</button>
+              <button id="takeover-minimize" class="glass-btn" title="Back to the main terminal (Shift+Esc)">Minimize</button>
             </div>
           </div>
           <div id="takeover-terminal-host" class="drawer-terminal-host">
@@ -49,7 +49,7 @@
         </section>
 
         <!-- 5. Slide-Down Glass Overlay Drawer (upper 70% of viewport) -->
-        <section id="glass-drawer" class="glass-drawer glass-surface hidden" aria-hidden="true">
+        <section id="glass-drawer" class="glass-drawer hidden" aria-hidden="true">
           <div class="drawer-header">
             <div class="drawer-title-group">
               <span id="drawer-status-dot" class="status-dot"></span>
@@ -59,10 +59,10 @@
               <span id="drawer-elapsed" class="drawer-elapsed"></span>
             </div>
             <div class="drawer-actions">
-              <button id="drawer-maximize" class="glass-btn" title="Maximize into Main Terminal">⤢ Maximize</button>
-              <button id="drawer-restart" class="glass-btn" title="Restart Process (Ctrl+Shift+R)">↻ Restart</button>
-              <button id="drawer-kill" class="glass-btn glass-btn-danger" title="Kill / Dismiss (Ctrl+W)">✕ Close</button>
-              <button id="drawer-close" class="glass-btn" title="Hide Drawer (Shift+Esc)">Hide</button>
+              <button id="drawer-maximize" class="glass-btn" title="Maximize into the main pane">Maximize</button>
+              <button id="drawer-restart" class="glass-btn" title="Restart (Ctrl+Shift+R)">Restart</button>
+              <button id="drawer-kill" class="glass-btn glass-btn-danger" title="Stop or dismiss (Ctrl+W)">Stop</button>
+              <button id="drawer-close" class="icon-btn" title="Hide (Shift+Esc)" aria-label="Hide">Hide</button>
             </div>
           </div>
           <div id="drawer-terminal-host" class="drawer-terminal-host">
@@ -74,13 +74,13 @@
         </section>
 
         <!-- Collision Guard Frosted Toast -->
-        <div id="collision-toast" class="collision-toast glass-surface hidden" role="alertdialog"></div>
-        <div id="agent-toast" class="collision-toast agent-toast glass-surface hidden" role="dialog"></div>
+        <div id="collision-toast" class="collision-toast hidden" role="alertdialog"></div>
+        <div id="agent-toast" class="collision-toast agent-toast hidden" role="dialog"></div>
       </main>
 
       <!-- 3. Workspace Status & Quick-Action Strip -->
       <div id="workspace-strip" class="workspace-strip">
-        <div id="tasks-popover" class="tasks-popover glass-surface hidden" role="menu"></div>
+        <div id="tasks-popover" class="tasks-popover hidden" role="menu"></div>
         <div id="workspaces-bubbles" class="workspaces-bubbles hidden" role="menu" aria-label="Saved Workspaces"></div>
         <div id="workspace-left" class="workspace-left">
           <span id="cwd-badge" class="cwd-badge"></span>

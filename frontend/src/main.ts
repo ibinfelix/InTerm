@@ -1,4 +1,5 @@
-import { playAttentionBell } from "./sound";
+import { icon } from "./icons";
+import { playAttentionBell, isAttentionTone, type AttentionTone } from "./sound";
 import "@xterm/xterm/css/xterm.css";
 import "../styles/glass.css";
 import "../styles/tokens.css";
@@ -87,7 +88,11 @@ function accentSgr(): string {
 }
 
 // FR-6 / DEV-012: bell when a pill starts waiting (Options → Window → "Sound when a pill needs you")
-let attentionSoundOn = true;
+let attentionTone: AttentionTone | null = "pure-tap"; // null = sound off (FR-6 / DEV-012)
+function toneOf(s: Pick<Settings, "attentionSound" | "attentionTone">): AttentionTone | null {
+  if (s.attentionSound === false) return null;
+  return isAttentionTone(s.attentionTone) ? s.attentionTone : "pure-tap";
+}
 
 async function bootstrap(): Promise<void> {
   const hostEl = document.getElementById("main-terminal-mount") as HTMLDivElement;
@@ -315,7 +320,7 @@ async function bootstrap(): Promise<void> {
     onKillOrDismiss: (id) => void killOrDismissProcess(id),
     onReorder: (sourceId, targetId, after) => void api.reorderProcess(sourceId, targetId, after),
     onAttentionStart: () => {
-      if (attentionSoundOn) playAttentionBell(); // FR-6 / DEV-012
+      if (attentionTone) playAttentionBell(attentionTone); // FR-6 / DEV-012
     },
   });
 
@@ -344,6 +349,7 @@ async function bootstrap(): Promise<void> {
       theme: "light",
       flashTaskbarOnAttention: true,
       attentionSound: true,
+      attentionTone: "pure-tap",
       newPillView: "maximize",
       agentSetupPrompted: false,
     },
@@ -380,14 +386,18 @@ async function bootstrap(): Promise<void> {
 
   const showCollisionToast = (payload: CollisionDetectedPayload) => {
     collisionToast.innerHTML = `
-      <div class="toast-title">⚠ Collision Detected (${escapeHTML(payload.match.kind)})</div>
+      <div class="toast-title">${icon("triangle-alert", 16)}<span>${
+        payload.match.kind === "PORT" ? "That port is already in use" : "Already running"
+      }</span></div>
       <div class="toast-body">
-        Already active: <strong>${escapeHTML(payload.existingLabel || payload.command)}</strong>
+        <code>${escapeHTML(payload.existingLabel || payload.command)}</code> ${
+          payload.match.kind === "PORT" ? "already listens on that port." : "is already running in a pill."
+        }
       </div>
       <div class="toast-actions">
-        <button id="col-focus" class="glass-btn glass-btn-primary">Focus Existing</button>
-        <button id="col-restart" class="glass-btn">Restart Existing</button>
-        <button id="col-run" class="glass-btn glass-btn-danger">Run Anyway</button>
+        <button id="col-focus" class="glass-btn glass-btn-primary">Show it</button>
+        <button id="col-restart" class="glass-btn">${icon("rotate-cw", 14)}<span>Restart it</span></button>
+        <button id="col-run" class="glass-btn glass-btn-danger">Run anyway</button>
       </div>
     `;
     collisionToast.classList.remove("hidden");
@@ -421,25 +431,25 @@ async function bootstrap(): Promise<void> {
         const agent = p.ownerId
           ? ` <span class="pill-agent exit-agent-tag" title="Started by an AI agent">agent · ${escapeHTML(ownerName(p.ownerId))}</span>`
           : "";
-        return `<li><code>${escapeHTML(p.label || p.command)}</code>${agent}</li>`;
+        return `<li><span class="status-dot"></span><code>${escapeHTML(p.label || p.command)}</code>${agent}</li>`;
       })
       .join("");
     exitModal.innerHTML = `
-      <div class="modal-card modal-entering compact glass-surface" role="alertdialog">
+      <div class="modal-card modal-entering compact" role="alertdialog">
         <div class="modal-header">
-          <span class="modal-title">Active Background Processes (${payload.runningCount})</span>
+          <span class="modal-title">Close InTerm?</span>
         </div>
         <div class="modal-body">
-          <div style="color: var(--text-secondary); font-size: 12.5px;">
-            ${payload.runningCount} managed process${payload.runningCount === 1 ? " is" : "es are"} still running.
-            Closing InTerm will terminate their entire Windows process trees.
-            ${agentCount ? `<br>${agentCount} of them ${agentCount === 1 ? "was" : "were"} started by an AI agent.` : ""}
-          </div>
-          ${listHtml ? `<ul style="margin:0; padding-left:18px; color:var(--text-primary); font-size:12px;">${listHtml}</ul>` : ""}
+          <p class="exit-summary">
+            ${payload.runningCount} pill${payload.runningCount === 1 ? " is" : "s are"} still running. Closing InTerm stops
+            ${payload.runningCount === 1 ? "it" : "them"} and every process ${payload.runningCount === 1 ? "it" : "they"} started.
+            ${agentCount ? `${agentCount} ${agentCount === 1 ? "was" : "were"} started by an AI agent.` : ""}
+          </p>
+          ${listHtml ? `<ul class="exit-list">${listHtml}</ul>` : ""}
         </div>
         <div class="modal-footer">
           <button id="exit-cancel" class="glass-btn">Cancel</button>
-          <button id="exit-kill-all" class="glass-btn glass-btn-danger">Kill All &amp; Exit</button>
+          <button id="exit-kill-all" class="glass-btn glass-btn-danger">Stop all and close</button>
         </div>
       </div>
     `;
@@ -673,7 +683,7 @@ async function bootstrap(): Promise<void> {
     if (!settings) return;
     applyAppearance(settings, mainTerm, pool);
     optionsMenu.setSettings(settings);
-    attentionSoundOn = settings.attentionSound !== false;
+    attentionTone = toneOf(settings);
   });
 
   api.on<ProcessStatePayload>("process:added", (payload) => {
@@ -750,7 +760,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
     agentToast.innerHTML = `
-      <div class="toast-title">Connect ${escapeHTML(found.join(" and "))} to InTerm?</div>
+      <div class="toast-title">${icon("bot", 16)}<span>Connect ${escapeHTML(found.join(" and "))} to InTerm?</span></div>
       <div class="toast-body agent-toast-body">
         Agents will run dev servers as pills you can see, and pills blink when an agent needs your permission.
         Adds the InTerm MCP server and its skill${st.claude.installed ? ", plus a Claude Code notification hook" : ""}. You can remove it in Options → AI Agents.
@@ -793,7 +803,7 @@ async function bootstrap(): Promise<void> {
     dock.setHistory(state.history ?? []);
     if (state.settings) {
       applyAppearance(state.settings, mainTerm, pool);
-      attentionSoundOn = state.settings.attentionSound !== false;
+      attentionTone = toneOf(state.settings);
       optionsMenu.setState(state.settings, state.workspace?.bookmarks ?? [], state.cwd);
     }
     if (state.workspace) {

@@ -17,26 +17,6 @@
   display: none;
 }
 
-.tasks-popover {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
-}
-
-.tasks-popover::-webkit-scrollbar {
-  display: block;
-  width: 5px;
-  height: 5px;
-}
-
-.tasks-popover::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.tasks-popover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-}
-
 /* Transparent root so Windows 11 DWM Acrylic / Mica shines cleanly through WebView2 */
 html {
   margin: 0;
@@ -180,20 +160,6 @@ body[data-backdrop="solid"] {
   to { opacity: 1; }
 }
 
-.takeover-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
-}
-
-body[data-theme="light"] .takeover-header {
-  border-color: rgba(52, 59, 88, 0.16);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .pill-takeover { animation: none; }
 }
@@ -206,8 +172,8 @@ body[data-theme="light"] .takeover-header {
   right: 12px;
   height: 70%;
   border-top: none;
-  border-radius: 0 0 14px 14px;
-  background: var(--glass-fill-strong);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--surface-raised);
   display: flex;
   flex-direction: column;
   z-index: 25;
@@ -244,58 +210,6 @@ body[data-theme="light"] .takeover-header {
   touch-action: none;
 }
 
-.drawer-resize-grip {
-  width: 44px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  transition: background-color 140ms ease, width 140ms ease;
-}
-
-.drawer-resize-handle:hover .drawer-resize-grip,
-.glass-drawer.resizing .drawer-resize-grip {
-  width: 68px;
-  background: var(--accent);
-}
-
-.drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  flex-shrink: 0;
-}
-
-.drawer-title-group {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.drawer-label {
-  font-family: var(--font-mono);
-  font-size: 13.5px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.drawer-elapsed {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.drawer-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .drawer-terminal-host {
   display: flex;
   flex-direction: column;
@@ -313,74 +227,6 @@ body[data-theme="light"] .takeover-header {
 /* Collapsible Floating Workspaces Bubbles Stack (FS1/FS2 — unified Liquid Glass color) */
 
 /* Tasks Popover Menu (lists ALL detected .vscode/tasks.json tasks) */
-.tasks-popover {
-  position: absolute;
-  right: 16px;
-  bottom: calc(100% + 10px);
-  width: 390px;
-  max-width: calc(100vw - 32px);
-  max-height: 340px;
-  overflow-y: auto;
-  border-radius: 12px;
-  padding: 8px;
-  z-index: 42;
-  background: var(--glass-fill-strong);
-}
-
-.tasks-popover.popover-entering {
-  animation: popover-up 160ms var(--motion-curve);
-}
-
-.tasks-popover-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 8px 8px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.task-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 140ms ease;
-}
-
-.task-row:hover {
-  background: rgba(110, 231, 255, 0.14);
-}
-
-.task-row-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.task-row-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-  font-size: 12.5px;
-  color: var(--text-primary);
-}
-
-.task-row-cmd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* 4. Blended Pinned Command Dock — Extra-Spacious & Visually Distinct (FS1) */
 
 /* Upward-Expanding Fuzzy / Path / @ Tag Autocomplete Popover */
@@ -397,96 +243,9 @@ body[data-theme="light"] .takeover-header {
 }
 
 /* Collision Guard Toast (FR-7) */
-.collision-toast {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  width: 410px;
-  max-width: calc(100% - 32px);
-  border-radius: 12px;
-  padding: 14px 16px;
-  background: var(--glass-fill-strong);
-  border-color: rgba(245, 158, 11, 0.48);
-  z-index: 40;
-  animation: popover-up 180ms var(--motion-curve);
-}
-
-.toast-title {
-  font-weight: 600;
-  color: #fde68a;
-  margin-bottom: 5px;
-  font-size: 13px;
-}
-
-.toast-body {
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  margin-bottom: 12px;
-  font-family: var(--font-mono);
-  word-break: break-word;
-}
-
-.toast-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 /* Frosted Modals (Options FR-17, DSA Inspector FR-11, Safe Exit FR-10) */
 
 /* DSA Inspector Grid (FR-11) */
-.dsa-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.dsa-card {
-  padding: 11px 13px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  user-select: text;
-}
-
-.dsa-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-.dsa-card-title {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 12.5px;
-  color: var(--accent);
-}
-
-.dsa-card-type {
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
-.dsa-kv {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  padding: 2.5px 0;
-  color: var(--text-secondary);
-}
-
-.dsa-kv code {
-  font-family: var(--font-mono);
-  color: var(--text-primary);
-  font-size: 11.5px;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Options & Saved Workspaces Form (FR-16 & FR-17) */
 
 /* Responsive Workspace Strip & Dock — Prevent Button Overlap on Narrow Windows (S6) */
@@ -512,50 +271,8 @@ body[data-theme="light"] .glass-surface {
   box-shadow: var(--glass-highlight), 0 10px 28px rgba(31, 35, 53, 0.16);
 }
 
-body[data-theme="light"] .drawer-header,
-body[data-theme="light"] .tasks-popover-head {
-  border-color: rgba(52, 59, 88, 0.18);
-}
-
-body[data-theme="light"] .drawer-resize-grip {
-  background: rgba(52, 59, 88, 0.34);
-}
-
-body[data-theme="light"] .dsa-card {
-  background: rgba(222, 224, 234, 0.86);
-  border-color: rgba(52, 59, 88, 0.18);
-}
-
-body[data-theme="light"] .task-row:hover {
-  background: rgba(46, 125, 233, 0.18);
-}
-
-body[data-theme="light"] .toast-title {
-  color: #70480d;
-}
-
-body[data-theme="light"] .tasks-popover::-webkit-scrollbar-thumb {
-  background: rgba(52, 59, 88, 0.32);
-}
-
 /* FR-22 / FR-6 (S13): Options Menu "AI Agents" setup snippets */
 
 /* DEV-011 (S13): agent setup prompt and Options status */
-.agent-toast {
-  border-color: rgba(192, 132, 252, 0.5);
-}
-
-.agent-toast .toast-title {
-  color: #d8b4fe;
-}
-
-body[data-theme="light"] .agent-toast .toast-title {
-  color: #5a3a8c;
-}
-
-.agent-toast-body {
-  font-family: inherit;
-}
-
 /* BL-009: release version in the Options Menu header */
 

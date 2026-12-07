@@ -417,3 +417,105 @@ body[data-theme="light"] .opt-select option {
 .exit-agent-tag {
   margin-left: var(--space-3);
 }
+
+.modal-subtitle {
+  font: var(--fs-caption) / var(--lh-caption) var(--font-mono);
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+/* ---------- Safe Exit (FR-10) ---------- */
+.exit-summary {
+  margin: 0 0 var(--space-5);
+  font: var(--fs-body) / 20px var(--font-ui);
+  color: var(--text-secondary);
+}
+
+.exit-list {
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-lg);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shine);
+}
+
+.exit-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  font: var(--fs-body-sm) / 18px var(--font-mono);
+  color: var(--text-primary);
+}
+
+.exit-list li + li {
+  border-top: 1px solid var(--line-subtle);
+}
+
+/* ---------- DSA Inspector (FR-11) ---------- */
+.dsa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.dsa-card {
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-lg);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shine);
+  user-select: text;
+}
+
+.dsa-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.dsa-card-title {
+  font: 600 var(--fs-body) / 18px var(--font-mono);
+  color: var(--accent);
+}
+
+.dsa-card-type {
+  font: var(--fs-caption) / var(--lh-caption) var(--font-ui);
+  color: var(--text-tertiary);
+  text-align: right;
+}
+
+.dsa-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-2) 0;
+  font: var(--fs-body-sm) / 18px var(--font-ui);
+  color: var(--text-secondary);
+}
+
+.dsa-kv code {
+  font: var(--fs-body-sm) / 18px var(--font-mono);
+  color: var(--text-primary);
+  text-align: right;
+}
+
+/* long values (orders, per-pill lists): label above, value below, wrapped, one item per line */
+.dsa-kv.wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.dsa-kv.wide code {
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

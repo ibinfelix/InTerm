@@ -280,18 +280,18 @@ export class WorkspaceBar {
     const tasks: TaskNode[] = this.state?.tasks ?? [];
     const rows =
       tasks.length === 0
-        ? `<div style="padding:8px; color:var(--text-muted); font-size:12px;">No tasks found in .vscode/tasks.json</div>`
+        ? `<div class="task-empty">No tasks in .vscode/tasks.json</div>`
         : tasks
             .map((t, idx) => {
               const cmdLine = [t.command, ...(t.args ?? [])].filter(Boolean).join(" ");
               const badges: string[] = [];
-              if (t.isDefault) badges.push(`<span class="fuzzy-badge task">default</span>`);
-              if (t.isBackground) badges.push(`<span class="fuzzy-badge">bg</span>`);
+              if (t.isDefault) badges.push(`<span class="task-badge accent">default</span>`);
+              if (t.isBackground) badges.push(`<span class="task-badge">background</span>`);
               if (t.dependsOn && t.dependsOn.length > 0) {
-                badges.push(`<span class="fuzzy-badge">deps: ${escapeHTML(t.dependsOn.join(", "))}</span>`);
+                badges.push(`<span class="task-badge">after ${escapeHTML(t.dependsOn.join(", "))}</span>`);
               }
               return `
-                <div class="task-row" data-task-run="${idx}" title="Click to run · Click Stack to force into Top Bar">
+                <div class="task-row" data-task-run="${idx}" title="Click to run · Stack runs it straight in the Process Stack">
                   <div class="task-row-info">
                     <div class="task-row-title">
                       <span>${escapeHTML(t.label)}</span>
@@ -299,7 +299,7 @@ export class WorkspaceBar {
                     </div>
                     <div class="task-row-cmd">${escapeHTML(cmdLine || "(composite task)")}</div>
                   </div>
-                  <button class="glass-btn" data-task-stack="${idx}" title="Launch directly in Top Process Stack Bar">Stack</button>
+                  <button class="glass-btn" data-task-stack="${idx}" title="Run in the Process Stack">${icon("play", 12)}<span>Stack</span></button>
                 </div>
               `;
             })
@@ -307,8 +307,8 @@ export class WorkspaceBar {
 
     this.tasksPopoverEl.innerHTML = `
       <div class="tasks-popover-head">
-        <span>VS Code Workspace Tasks (${tasks.length})</span>
-        <span style="color:var(--text-muted); font-weight:400;">Click to run</span>
+        <span>Workspace tasks <span class="task-count">${tasks.length}</span></span>
+        <span class="tasks-popover-hint">Click to run</span>
       </div>
       ${rows}
     `;

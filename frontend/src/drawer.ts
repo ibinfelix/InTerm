@@ -1,3 +1,4 @@
+import { icon } from "./icons";
 import type { ProcessStatePayload } from "./api";
 import type { TerminalPool } from "./terminalPool";
 import { formatElapsed } from "./topBar";
@@ -67,6 +68,15 @@ export class GlassDrawer {
 
     this.maxBtn.addEventListener("click", () => this.toggleMaximize());
     document.getElementById("takeover-minimize")?.addEventListener("click", () => this.close());
+    // DESIGN_SYSTEM.md §3.7: Lucide icons in the header buttons (no unicode glyphs)
+    const withIcon = (id: string, name: Parameters<typeof icon>[0], text: string) => {
+      const b = document.getElementById(id);
+      if (b) b.innerHTML = text ? `${icon(name, 14)}<span>${text}</span>` : icon(name, 16);
+    };
+    withIcon("takeover-minimize", "minimize-2", "Minimize");
+    withIcon("drawer-maximize", "maximize-2", "Maximize");
+    withIcon("drawer-restart", "rotate-cw", "Restart");
+    withIcon("drawer-close", "chevron-up", "");
     this.headerEl.addEventListener("dblclick", (ev) => {
       if ((ev.target as HTMLElement).closest("button")) return;
       this.toggleMaximize();
@@ -247,6 +257,11 @@ export class GlassDrawer {
             : "status-dot";
     this.takeoverDotEl.className = this.dotEl.className;
 
-    this.killBtn.textContent = p.status === "RUNNING" ? "✕ Kill" : "✕ Dismiss";
+    const killMode = p.status === "RUNNING" ? "stop" : "dismiss";
+    if (this.killBtn.dataset.mode !== killMode) {
+      this.killBtn.dataset.mode = killMode;
+      this.killBtn.innerHTML =
+        killMode === "stop" ? `${icon("square", 14)}<span>Stop</span>` : `${icon("x", 14)}<span>Dismiss</span>`;
+    }
   }
 }

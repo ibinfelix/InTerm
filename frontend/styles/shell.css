@@ -902,3 +902,233 @@ kbd {
     transition: none;
   }
 }
+
+/* ---------- §4.6 Drawer and maximized-pill headers (S14 final round) ---------- */
+.glass-drawer {
+  border: 1px solid var(--line-subtle);
+  border-top: none;
+  box-shadow: var(--elevation-2);
+  backdrop-filter: var(--blur-layer); /* an overlay over the terminal: the one place blur is allowed */
+}
+
+.drawer-header,
+.takeover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  min-height: 52px;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--line-subtle);
+  background: var(--gloss);
+  flex-shrink: 0;
+}
+
+.drawer-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.drawer-label {
+  overflow: hidden;
+  font: 600 var(--fs-title) / var(--lh-title, 20px) var(--font-mono);
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-elapsed {
+  font: var(--fs-caption) / var(--lh-caption) var(--font-mono);
+  color: var(--text-tertiary);
+}
+
+.drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.drawer-actions .icon-btn {
+  width: 30px;
+}
+
+.drawer-resize-grip {
+  width: 44px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--line-strong, var(--line-subtle));
+  transition: background-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+}
+
+.drawer-resize-handle:hover .drawer-resize-grip,
+.glass-drawer.resizing .drawer-resize-grip {
+  background: var(--accent);
+  transform: scaleX(1.5);
+}
+
+/* ---------- §4.7 Tasks popover ---------- */
+.tasks-popover {
+  position: absolute;
+  right: var(--space-6);
+  bottom: calc(100% + var(--space-4));
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  max-height: 360px;
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-lg);
+  background: var(--gloss), var(--surface-raised);
+  box-shadow: var(--gloss-shine), var(--elevation-2);
+  backdrop-filter: var(--blur-layer);
+  scrollbar-width: thin;
+  z-index: 42;
+}
+
+.tasks-popover.popover-entering {
+  animation: popover-up var(--motion-base) var(--ease);
+}
+
+.tasks-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  font: 600 var(--fs-body-sm) / 16px var(--font-ui);
+  color: var(--text-primary);
+}
+
+.tasks-popover-hint {
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.task-count {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--surface-hover);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease);
+}
+
+.task-row:hover {
+  background: var(--surface-hover);
+}
+
+.task-row-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-row-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font: 600 var(--fs-body) / 18px var(--font-ui);
+  color: var(--text-primary);
+}
+
+.task-row-cmd {
+  overflow: hidden;
+  font: var(--fs-caption) / 16px var(--font-mono);
+  color: var(--text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-badge {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-full);
+  font: 500 10.5px / 16px var(--font-ui);
+  color: var(--text-secondary);
+}
+
+.task-badge.accent {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.task-empty {
+  padding: var(--space-4);
+  font-size: var(--fs-body-sm);
+  color: var(--text-tertiary);
+}
+
+/* ---------- §4.9 Toasts (collision, agent setup) ---------- */
+.collision-toast {
+  position: absolute;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  width: 400px;
+  max-width: calc(100% - 32px);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--gloss-border);
+  border-radius: var(--radius-lg);
+  background: var(--gloss), linear-gradient(var(--toast-tint, transparent), var(--toast-tint, transparent)), var(--surface-raised);
+  box-shadow: var(--gloss-shine), var(--elevation-2);
+  backdrop-filter: var(--blur-layer);
+  z-index: 40;
+  animation: popover-up var(--motion-base) var(--ease);
+  --toast-tint: color-mix(in srgb, var(--status-attention) 10%, transparent);
+  --toast-icon: var(--status-attention);
+}
+
+.agent-toast {
+  --toast-tint: var(--accent-soft);
+  --toast-icon: var(--accent);
+}
+
+.toast-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  font: 600 var(--fs-title) / 20px var(--font-ui);
+  color: var(--text-primary);
+}
+
+.toast-title .icon {
+  flex-shrink: 0;
+  color: var(--toast-icon);
+}
+
+.toast-body {
+  margin-bottom: var(--space-5);
+  font: var(--fs-body-sm) / 18px var(--font-ui);
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.toast-body code {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collision-toast,
+  .tasks-popover.popover-entering {
+    animation: none;
+  }
+}

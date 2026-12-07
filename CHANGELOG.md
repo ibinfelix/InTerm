@@ -8,6 +8,50 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 > Target release: **1.1.0** (FS6 carried over from the 1.0 cycle).
 
+### Fix Stage 7 — v1.1.0 user-test findings
+#### Fixed
+- [FS7][FR-7] A server asking for a port that a pill already holds is now caught before it spawns. Previously it failed to bind and crashed, so no "That port is already in use" toast appeared (user test E2). `commandPort` (`internal/manager/scanner.go`) reads the port from the command's arguments (`-Port 8123`, `--port=5173`, `-p 3000`, `PORT=8080`, `localhost:8000`), and `ExecuteCommand` checks it against `CollisionGuard` after the command check, as SRS §FR-7 specifies.
+- [FS7][FR-6][DEV-012] Answering a prompt (`Deploy to production? [y/N]` → `y` + Enter) no longer rings again. The answered line stayed among the last 4 lines the scanner checks, and the next output raised it again. `SendInput` now records the output position (`managedProc.answeredLine`), and `ScanProcessTail` skips decision lines from before it. A new prompt is still detected.
+- [FS7][FR-19] Activity promotion is now sticky: two busy pills (an agent and `ping -t`) used to trade the front several times a second. The front pill keeps its place for 3 s. After that, it yields to a busy pill once it has been quiet for 1.5 s, or after 12 s at most. Previously each pill had its own 400 ms debounce (`promoteOnActivity`, `internal/manager/manager.go`).
+#### Changed
+- [FS7][FR-6][DEV-012] The attention sound is now a choice of six synthesized tones, approved after five listening rounds: Pure tap (default), Marimba roll, Small bell, Falling third, Descending trio and Doorbell. They replace the struck bell. Depth comes from separately decaying partials, bar/tube spectra, beating doublets, an FM tine and mallet noise. They play dry and close: a narrow stereo image, a short room at 15 %, volume 50 %. Options → "Sound when a pill needs you" is now *Off + the six tones*, and picking one plays it. New setting `attentionTone` (`internal/manager/types.go`, normalized on load and save; missing or unknown → `pure-tap`), with `attentionSound` kept as the on/off switch. Touched: `frontend/src/sound.ts`, `optionsMenu.ts`, `main.ts`, `api.ts`. Test: `TestOldSettingsJSONKeepsNewDefaults` extended.
+- [Tooling] `scripts/user-test.ps1`: the helpers are real commands in the test InTerm (`server`, `ask`, `crash`, `quick`, `spam`, `tree`; `.cmd` shims put first on its PATH). `setup` and `clean` refuse to run while `InTerm.dev.exe` is open, instead of half-deleting the sandbox.
+#### Verified
+- [FS7] On 2026-12-07: `go vet` clean, `go test -race -count=1 ./internal/... ./cmd/...` all packages pass, and `npm run build` is clean. New tests: `TestCommandPortFromArguments`, `TestCollisionGuardPreSpawnPort`, `TestAnsweredPromptDoesNotRaiseAgain`, `TestAnsweringAPromptDoesNotRaiseItAgain`, `TestActivityPromotionKeepsTheFrontSticky`.
+
+### Milestone 6 — Sprint 14: UI Design Rework (M6C)
+#### Added
+- [M6][S14][BL-003] Added the design system `docs/DESIGN_SYSTEM.md`, approved 2026-12-05: principles; tokens (spacing, radius, type, color roles per theme, two elevations, motion); one Lucide icon set; component rules; efficiency budgets. Implemented as `frontend/styles/tokens.css`, `shell.css` and `modals.css`, plus `frontend/src/icons.ts` (inline SVG, no font or package). `glass.css` shrank from 2,026 to 278 lines.
+- [M6][S14][FR-6][DEV-012] Added a bell when a pill starts waiting for the user. It is synthesized with Web Audio (`frontend/src/sound.ts`; no files, nothing runs between bells) and rings once per transition, not for pills already waiting at startup. New setting `attentionSound` (Options → Window, default on; an older `settings.json` loads it as on).
+- [M6][S14][FR-22][DEV-011] Agent setup now also installs the embedded `interm` skill (`internal/agentsetup/skill/SKILL.md`) into `~/.claude/skills/interm/` and `~/.gemini/config/skills/interm/`. The skill teaches agents when to run work in pills and how: load the deferred tools, search, run, wait, read the output, clear the pill. An outdated copy is rewritten; Remove deletes only a copy that carries InTerm's marker. Options and the first-launch toast show the skill state (`agentsetup.go`, `optionsMenu.ts`, `main.ts`, `api.ts`).
+- [M6][S14][BL-003] Added a UI preview and audit harness that never ships: `frontend/preview/` (Wails runtime mock with fixtures, 13 surfaces), `frontend/vite.preview.config.ts`, `scripts/ui-shots.ps1` (headless Edge screenshots in both themes) and `scripts/ui-perf.ps1` (CPU and private memory against an empty-page baseline).
+#### Changed
+- [M6][S14][BL-003] Process Stack: a 64 px bar with 42 px glass-bubble pills. Elapsed time and actions swap in the pill's tail on hover. A single `::after` ring drives the activity, arrival and attention blinks. Empty bar space drags the window (`--wails-draggable`).
+- [M6][S14][BL-003] The window controls (Options, minimize, maximize, close) float in a squared frosted-glass capsule. It hides the caption glyphs DWM still paints in the extended frame (guardrail 1 untouched). Caption glyphs come from Segoe Fluent Icons, and the maximize glyph follows the window state (`api.isMaximized`).
+- [M6][S14][BL-003] Restyled every remaining surface on the tokens:
+  - workspace strip and git badge;
+  - dock: 60 px, with context hints as `kbd`;
+  - the saved-workspaces stack;
+  - Options: grouped sections, no inline styles;
+  - drawer and maximized-pill headers: icon buttons, Stop/Dismiss;
+  - tasks popover;
+  - collision and agent toasts: plain-language titles, no ⚠ glyph or `(COMMAND)` enum;
+  - DSA Inspector: long values wrap one item per line instead of being cut off;
+  - Safe Exit: "Close InTerm?" and "Stop all and close".
+
+  Modals no longer blur their backdrop.
+- [M6][S14][BL-003] The accent is `#7B9FD4` in dark mode (the cyan clashed) and `#2E7DE9` in light mode (the original, matching the app icon). The terminal cursor, selection and the startup banner use it (`terminalPool.ts`, `main.ts`).
+- [BL-008] `scripts/dev.ps1`: `promote` and the dev `intermctl` build swap the exe by rename, because a running `intermctl mcp` can be renamed but not overwritten. Dev builds of `intermctl` are version-stamped (`internal/version`).
+#### Verified
+- [M6][S14] Exit gate, automated checks on 2026-12-05: `go vet ./...` clean, `go test -race ./internal/... ./cmd/...` 96/96, `npm run build` clean. Screenshot audit of every surface in both themes (`build/ui-shots/round-1` … `round-9`, `s14-final`). Idle UI cost is ≈1% of one core above an empty headless page; it was ≈25% before S14. The developer signed off every surface in the real app on 2026-12-05 (Rounds 1–9 and the final round): translucency, drag, caption capsule, accents, bell, drawer, tasks, toasts, Inspector, Safe Exit.
+
+### Milestone 6 — Release 1.1.0 gate
+#### Added
+- [M6][Release] Added the manual user-test plan `docs/USER_TESTS_1.1.0.md`. It covers FR-1–FR-22, the active DEVs, the S14 design and v1.0 data-file loading. Added `scripts/user-test.ps1` (`setup` / `launch -Profile fresh|v1` / `clean`). It builds a sandbox with a task chain and a cycle, a git repo with a remote, helper servers, prompts and crashes, and a v1.0.0-format data profile, then launches the dev build with `APPDATA` pointed at the sandbox, so the developer's real `%APPDATA%\InTerm` is never touched.
+
+#### Verified
+- [M6][Release][FS7] Manual user tests `docs/USER_TESTS_1.1.0.md` passed in full on 2026-12-07 (developer). They covered FR-1–FR-22, the active DEVs, the S14 design, v1.0 data files, and retests of C8, D1, D2, D6 and E2 after the FS7 fixes.
+
 ### Milestone 6 — Sprint 13: Agent Adoption (MCP, Agent Setup, Attention Hook)
 #### Added
 - [M6][S13][BL-006][FR-22] Added the MCP stdio server `intermctl mcp` (`internal/control/mcp.go`, official Go SDK `github.com/modelcontextprotocol/go-sdk` v1.9.0). Nine tools: `list_pills`, `search_pills`, `pill_status`, `read_pill_output`, `wait_for_pill` (annotated read-only), `run_in_pill`, `send_pill_input`, `kill_pill`, `restart_pill`. Each call opens its own pipe connection, so caller identity (DEV-010) is checked per call. Server instructions tell the agent when to use pills (anything that keeps running) versus its own shell (quick commands), to search before starting, and never to work around a denial. `run_in_pill` takes `wait_until` (`port` / `pattern`) to start a pill and wait for it in one call, returning readiness and the last output lines. Failures (not inside InTerm, denied, collision, timeout) are readable tool errors, not protocol errors.

@@ -41,6 +41,7 @@ export interface Settings {
   theme: "light" | "dark";
   flashTaskbarOnAttention: boolean;
   attentionSound: boolean; // FR-6 / DEV-012
+  attentionTone: string; // DEV-012 / FS7: a tone ID from sound.ts
   newPillView: "maximize" | "minimized"; // FR-21
   agentSetupPrompted: boolean; // DEV-011
 }

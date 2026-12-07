@@ -13,7 +13,7 @@ IDs are **global and never restart**. Each minor release maps to one milestone. 
 | Release | Status | SRS Rev | Milestone(s) | Sprints | Fix Stages | New FRs | Git Tag |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1.0.0** | Released | v2.1 | M1–M5 | S0–S8 | FS0–FS5 | FR-1–FR-17 | `v1.0.0` (`79564d6`) |
-| **1.1.0** | Planning | v2.2 *(approved)* | M6 (A/B/C) | S9–S14 | FS6 *(carried over)*, FS7+ | FR-18–FR-22 | — |
+| **1.1.0** | Release Gate *(user tests: `docs/USER_TESTS_1.1.0.md`)* | v2.2 *(approved)* | M6 (A/B/C) | S9–S14 | FS6 *(carried over)*, FS7+ | FR-18–FR-22 | — |
 
 ### Versioning Rules (SemVer)
 | Change | Bump |
@@ -315,7 +315,7 @@ InTerm.exe  internal/control/ server → Manager (ProcessStack, RingBuffer, Coll
 | **Sprint 11** | M6A | Maximize → main pane (`BL-001`), auto-maximize (`BL-007`), stack-bar fades (`BL-002`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 12** | M6B | Named-pipe control server, ownership rules, `intermctl` (`BL-006`, FR-22, `DEV-010`) | `Done` | [x] | 2026-12-03 |
 | **Sprint 13** | M6B | MCP server, agent instructions, Claude Code attention hook, one-click agent setup (`BL-006`, `BL-005`, FR-22, `DEV-011`) | `Done` | [x] | 2026-12-05 |
-| **Sprint 14** | M6C | UI design rework (`BL-003`), always last | `Planned` | [ ] | — |
+| **Sprint 14** | M6C | UI design rework (`BL-003`), attention bell (`DEV-012`), agent skill (`DEV-011`) | `Done` | [x] | 2026-12-05 |
 
 <details>
 <summary><b>v1.0.0 — Sprint 0–8 & FS0–FS5 (released, tag <code>v1.0.0</code>)</b></summary>

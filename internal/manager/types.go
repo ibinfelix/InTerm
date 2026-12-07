@@ -43,14 +43,31 @@ type Settings struct {
 	// FlashTaskbarOnAttention flashes the taskbar button while a pill awaits a decision and InTerm is not
 	// focused (FR-6, S10). Missing from pre-1.1 settings.json: loads as the default (on).
 	FlashTaskbarOnAttention bool `json:"flashTaskbarOnAttention"`
-	// AttentionSound plays a short bell when a pill starts waiting for the user (FR-6, DEV-012, S14).
+	// AttentionSound plays a short tone when a pill starts waiting for the user (FR-6, DEV-012, S14).
 	// The sound is synthesized in the frontend. Missing from older settings.json: loads as on.
 	AttentionSound bool `json:"attentionSound"`
+	// AttentionTone picks which of the six tones plays (DEV-012, FS7). Missing or unknown: DefaultAttentionTone.
+	AttentionTone string `json:"attentionTone"`
 	// NewPillView decides whether new pills open maximized in the main pane (FR-21, S11).
 	NewPillView NewPillView `json:"newPillView"`
 	// AgentSetupPrompted records that the first-launch "connect AI agents" prompt was answered or dismissed
 	// (DEV-011, S13). Missing from older settings.json: loads as false, so the prompt shows once.
 	AgentSetupPrompted bool `json:"agentSetupPrompted"`
+}
+
+// DefaultAttentionTone and attentionTones mirror the tone IDs in frontend/src/sound.ts (DEV-012, FS7).
+const DefaultAttentionTone = "pure-tap"
+
+var attentionTones = map[string]bool{
+	"pure-tap": true, "marimba-roll": true, "small-bell": true,
+	"falling-third": true, "descending-trio": true, "doorbell": true,
+}
+
+func normalizeAttentionTone(tone string) string {
+	if attentionTones[tone] {
+		return tone
+	}
+	return DefaultAttentionTone
 }
 
 // NewPillView is the FR-21 setting: "maximize" (default) or "minimized".
@@ -81,6 +98,7 @@ func DefaultSettings() Settings {
 		Theme:                   ThemeLight,
 		FlashTaskbarOnAttention: true,
 		AttentionSound:          true,
+		AttentionTone:           DefaultAttentionTone,
 		NewPillView:             NewPillMaximize,
 	}
 }

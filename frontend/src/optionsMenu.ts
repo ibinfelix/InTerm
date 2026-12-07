@@ -1,5 +1,5 @@
 import { icon } from "./icons";
-import { playAttentionBell } from "./sound";
+import { playAttentionBell, isAttentionTone, TONES, DEFAULT_TONE } from "./sound";
 import { agentSetupDone, api, copyToClipboard, type AgentSetupStatus, type Settings, type WorkspaceBookmark } from "./api";
 
 export interface OptionsMenuCallbacks {
@@ -197,10 +197,10 @@ export class OptionsMenu {
               <div class="opt-row">
                 <div class="opt-row-text">
                   <div class="opt-row-label">Sound when a pill needs you</div>
-                  <div class="opt-row-desc">A short bell when a pill starts blinking, so an agent never sits idle while you look away</div>
+                  <div class="opt-row-desc">A short tone when a pill starts blinking, so an agent never sits idle while you look away. Picking one plays it.</div>
                 </div>
                 <select id="opt-attention-sound" class="opt-select">
-                  <option value="on">On</option>
+                  ${TONES.map((t) => `<option value="${t.id}">${t.label}</option>`).join("")}
                   <option value="off">Off</option>
                 </select>
               </div>
@@ -396,9 +396,13 @@ export class OptionsMenu {
       void saveNext({ flashTaskbarOnAttention: (e.target as HTMLSelectElement).value === "on" });
     });
     (document.getElementById("opt-attention-sound") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
-      const on = (e.target as HTMLSelectElement).value === "on";
-      if (on) playAttentionBell(); // preview the sound
-      void saveNext({ attentionSound: on });
+      const val = (e.target as HTMLSelectElement).value;
+      if (isAttentionTone(val)) {
+        playAttentionBell(val, true); // preview the tone
+        void saveNext({ attentionSound: true, attentionTone: val });
+      } else {
+        void saveNext({ attentionSound: false });
+      }
     });
     (document.getElementById("opt-new-pill-view") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       void saveNext({ newPillView: (e.target as HTMLSelectElement).value === "minimized" ? "minimized" : "maximize" });
@@ -534,7 +538,10 @@ export class OptionsMenu {
     const flashSel = document.getElementById("opt-flash-taskbar") as HTMLSelectElement | null;
     if (flashSel) flashSel.value = this.settings.flashTaskbarOnAttention === false ? "off" : "on";
     const soundSel = document.getElementById("opt-attention-sound") as HTMLSelectElement | null;
-    if (soundSel) soundSel.value = this.settings.attentionSound === false ? "off" : "on";
+    if (soundSel) {
+      const tone = this.settings.attentionTone;
+      soundSel.value = this.settings.attentionSound === false ? "off" : isAttentionTone(tone) ? tone : DEFAULT_TONE;
+    }
     const viewSel = document.getElementById("opt-new-pill-view") as HTMLSelectElement | null;
     if (viewSel) viewSel.value = this.settings.newPillView === "minimized" ? "minimized" : "maximize";
 

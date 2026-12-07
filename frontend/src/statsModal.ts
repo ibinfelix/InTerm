@@ -1,3 +1,4 @@
+import { icon } from "./icons";
 import type { AllDSAStats } from "./api";
 
 /**
@@ -62,10 +63,10 @@ export class StatsModal {
 
   private mountShell(): void {
     this.container.innerHTML = `
-      <div class="modal-card modal-entering glass-surface" role="dialog" aria-label="Live DSA Inspector">
+      <div class="modal-card modal-entering" role="dialog" aria-label="DSA Inspector">
         <div class="modal-header">
-          <span class="modal-title">Live DSA Inspector · /internal/dsa/ (Read-Only)</span>
-          <button id="stats-close-btn" class="glass-btn">Esc</button>
+          <span class="modal-title">DSA Inspector <span class="modal-subtitle">internal/dsa · live, read-only</span></span>
+          <button id="stats-close-btn" class="icon-btn" title="Close (Esc)" aria-label="Close">${icon("x", 16)}</button>
         </div>
         <div class="modal-body">
           <div class="dsa-grid">
@@ -75,9 +76,9 @@ export class StatsModal {
                 <span class="dsa-card-type">Doubly Linked List + Hash Map · O(1)</span>
               </div>
               <div class="dsa-kv"><span>Active / Running</span><code data-stat="ps-active">…</code></div>
-              <div class="dsa-kv"><span>Traversal Order</span><code data-stat="ps-order">…</code></div>
+              <div class="dsa-kv wide"><span>Traversal Order</span><code data-stat="ps-order">…</code></div>
               <div class="dsa-kv"><span>Inserts / Deletes / Lookups</span><code data-stat="ps-ops">…</code></div>
-              <div class="dsa-kv"><span>Agent Pills · Control Calls / Denied</span><code data-stat="ps-agent">…</code></div>
+              <div class="dsa-kv wide"><span>Agent pills · control pipe</span><code data-stat="ps-agent">…</code></div>
             </div>
 
             <div class="dsa-card">
@@ -86,7 +87,7 @@ export class StatsModal {
                 <span class="dsa-card-type">Min-Heap · O(log n) / Peek O(1)</span>
               </div>
               <div class="dsa-kv"><span>Heap Size</span><code data-stat="aq-size">…</code></div>
-              <div class="dsa-kv"><span>Top-3 Priority</span><code data-stat="aq-top">…</code></div>
+              <div class="dsa-kv wide"><span>Top 3 by priority</span><code data-stat="aq-top">…</code></div>
               <div class="dsa-kv"><span>Total Heapifies</span><code data-stat="aq-heapifies">…</code></div>
             </div>
 
@@ -106,7 +107,7 @@ export class StatsModal {
                 <span class="dsa-card-type">Circular Buffer (2,000 cap) · O(1)</span>
               </div>
               <div class="dsa-kv"><span>Active Buffers</span><code data-stat="rb-count">…</code></div>
-              <div class="dsa-kv"><span>Per-Process Fill %</span><code data-stat="rb-fill">…</code></div>
+              <div class="dsa-kv wide"><span>Fill per pill</span><code data-stat="rb-fill">…</code></div>
               <div class="dsa-kv"><span>Total Evicted Lines</span><code data-stat="rb-evicted">…</code></div>
             </div>
 
@@ -126,7 +127,7 @@ export class StatsModal {
                 <span class="dsa-card-type">Adjacency List + Topo Sort · O(V+E)</span>
               </div>
               <div class="dsa-kv"><span>Tasks (V) / Edges (E)</span><code data-stat="dag-ve">…</code></div>
-              <div class="dsa-kv"><span>Last Sort Order</span><code data-stat="dag-order">…</code></div>
+              <div class="dsa-kv wide"><span>Last Sort Order</span><code data-stat="dag-order">…</code></div>
               <div class="dsa-kv"><span>Cycle Status</span><code data-stat="dag-status">…</code></div>
             </div>
           </div>
@@ -171,15 +172,15 @@ export class StatsModal {
   private patchValues(s: AllDSAStats): void {
     const topAttention =
       (s.attentionQueue.topItems ?? [])
-        .map((item) => `[P${item.priority} ${item.state}] ${item.label}`)
-        .join(" · ") || "empty";
+        .map((item) => `P${item.priority} ${item.state.toLowerCase().replace(/_/g, " ")} · ${item.label}`)
+        .join("\n") || "empty";
 
     const rbEntries = Object.entries(s.ringBuffers ?? {});
     const rbSummary =
       rbEntries.length > 0
         ? rbEntries
-            .map(([id, rb]) => `${id}: ${rb.fillPercent.toFixed(1)}% (${rb.length}/${rb.capacity})`)
-            .join(", ")
+            .map(([id, rb]) => `${id}  ${rb.fillPercent.toFixed(1)}%  (${rb.length}/${rb.capacity})`)
+            .join("\n")
         : "no active buffers";
 
     const traversal = (s.processStack.traversalOrder ?? []).join(" → ") || "empty";
@@ -190,11 +191,13 @@ export class StatsModal {
     this.setField("ps-order", traversal, true);
     this.setField("ps-ops", `${s.processStack.totalInserts} / ${s.processStack.totalDeletes} / ${s.processStack.totalLookups}`);
     const ctl = s.control;
+    const agentN = s.processStack.agentOwnedCount ?? 0;
+    const agentPills = `${agentN} agent pill${agentN === 1 ? "" : "s"}`;
     this.setField(
       "ps-agent",
       ctl?.listening
-        ? `${s.processStack.agentOwnedCount ?? 0} · ${ctl.calls} / ${ctl.denied} (${ctl.connections} conns)`
-        : `${s.processStack.agentOwnedCount ?? 0} · pipe offline`,
+        ? `${agentPills} · ${ctl.calls} calls · ${ctl.denied} denied · ${ctl.connections} connected`
+        : `${agentPills} · pipe offline`,
     );
 
     this.setField("aq-size", String(s.attentionQueue.size));

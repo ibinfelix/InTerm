@@ -40,7 +40,7 @@ type managedProc struct {
 	urgency              dsa.AttentionPriority
 	reason               string
 	lastOutputAt         time.Time
-	lastPromotedAt       time.Time
+	lastActivityAt       time.Time // last genuine new output line (FR-19 activity promotion)
 	suppressPromoteUntil time.Time
 	exitCode             int
 	exitCh               chan int
@@ -51,6 +51,7 @@ type managedProc struct {
 	blockTimer    stoppable    // pending blockedDebounce check (S10)
 	blockedReport statusReport // last root OSC 7501 blocked report, for the attention reason
 	lastInputAt   time.Time    // last SendInput to this pill (a BEL right after a keystroke is a reaction, not a request)
+	answeredLine  uint64       // 1 + the RingBuffer index of the line being typed on at the last input; 0 = none
 	openView      string       // FR-21: "maximize" when this pill should open in the main pane once stacked
 	ownerID       string       // FR-22: pill that started this one through the control interface ("" = user)
 	capture       *captureSink // debug-only raw output recorder (INTERM_CAPTURE_DIR, S10); nil when disabled
@@ -67,6 +68,8 @@ type managedProc struct {
 // auto-stacking timers, instant-stack keywords, and Wails v3 bindings.
 type Manager struct {
 	mu           sync.RWMutex
+	promoteMu    sync.Mutex // FR-19: serializes activity promotions
+	frontSince   time.Time  // when the current front pill took the front through activity
 	cwd          string
 	workspaceTag string
 	shell        pty.ShellResolution
@@ -312,6 +315,7 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 	if next.NewPillView != NewPillMinimized {
 		next.NewPillView = NewPillMaximize
 	}
+	next.AttentionTone = normalizeAttentionTone(next.AttentionTone)
 	// DEV-011: one-way, so a stale copy of the settings can never bring the first-launch prompt back
 	next.AgentSetupPrompted = next.AgentSetupPrompted || m.settings.AgentSetupPrompted
 	m.settings = next
@@ -484,7 +488,12 @@ func (m *Manager) executeCommandInternal(command string, forceStack bool, custom
 		guardSig = customLabel
 	}
 	if !bypassCollision {
-		if match, conflict := m.CollisionGuard.CheckCommand(cwd, guardSig); conflict {
+		match, conflict := m.CollisionGuard.CheckCommand(cwd, guardSig)
+		if !conflict {
+			// FR-7: also the port the command asks for, before it fails to bind (S14 user tests, E2)
+			match, conflict = m.CollisionGuard.CheckPort(commandPort(trimmed), "")
+		}
+		if conflict {
 			existingLabel := trimmed
 			if existing, ok := m.ProcessStack.Get(match.ExistingProcessID); ok {
 				existingLabel = existing.Label
@@ -880,6 +889,12 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput, newOutput bool
 	}
 	tail := mp.ring.Tail(12)
 	partial := mp.partial
+	// FR-6: lines up to the one the user last typed on hold an answered prompt (its echo keeps it in the tail)
+	answered := 0
+	if mp.answeredLine > 0 {
+		first := int64(mp.ring.Stats().TotalAppended) - int64(len(tail)) // ring index of tail[0]
+		answered = int(max(0, min(int64(mp.answeredLine)-first, int64(len(tail)+1))))
+	}
 	oldPort := mp.port
 	oldUrgency := mp.urgency
 	oldReason := mp.reason
@@ -891,7 +906,7 @@ func (m *Manager) scanAndNotify(mp *managedProc, idleAfterOutput, newOutput bool
 	}
 	mp.mu.Unlock()
 
-	scan := ScanProcessTail(tail, partial, idleAfterOutput)
+	scan := ScanProcessTail(tail, partial, idleAfterOutput, answered)
 	newPort := oldPort
 	newUrgency := oldUrgency
 	newReason := oldReason
@@ -1275,6 +1290,9 @@ func (m *Manager) SendInput(targetID, data string) error {
 	// reports instead, so moving through a picker doesn't stop the blink while it is still blocked.
 	if data != "" {
 		mp.lastInputAt = m.now()
+		if mp.ring != nil {
+			mp.answeredLine = mp.ring.Stats().TotalAppended + 1 // the partial line, where the answer is echoed
+		}
 		mp.capture.key(len(data)) // capture mode only: that a key was sent, never its content
 	}
 	clearDecision := targetID != "main" && data != "" && mp.urgency == dsa.PriorityAwaitingDecision && mp.attnSource != "status"
@@ -1381,25 +1399,51 @@ func (m *Manager) ReorderProcess(sourceID, targetID string, after bool) []string
 	return order
 }
 
-func (m *Manager) promoteOnActivity(mp *managedProc) {
-	if m.ProcessStack.Len() <= 1 || m.ProcessStack.HeadID() == mp.id {
-		return
-	}
+// FR-19 activity promotion, made sticky (v1.1.0 user tests): two busy pills (an agent and `ping -t`) used
+// to trade the front several times a second. The front pill now keeps its place for promoteMinHold, then
+// yields to a busy pill once it has itself gone quiet for promoteQuietFront, or after promoteMaxHold.
+const (
+	promoteMinHold    = 3 * time.Second
+	promoteQuietFront = 1500 * time.Millisecond
+	promoteMaxHold    = 12 * time.Second
+)
 
-	now := time.Now()
+func (m *Manager) promoteOnActivity(mp *managedProc) {
+	now := m.now()
 	mp.mu.Lock()
 	// Ignore ConPTY repaint bursts triggered when the user opens or resizes a pill drawer (S4)
 	if now.Before(mp.suppressPromoteUntil) {
 		mp.mu.Unlock()
 		return
 	}
-	// Debounce rapid bursts so two noisy servers don't thrash the bar every 16ms
-	if !mp.lastPromotedAt.IsZero() && now.Sub(mp.lastPromotedAt) < 400*time.Millisecond {
-		mp.mu.Unlock()
+	mp.lastActivityAt = now
+	mp.mu.Unlock()
+
+	headID := m.ProcessStack.HeadID()
+	if m.ProcessStack.Len() <= 1 || headID == mp.id {
 		return
 	}
-	mp.lastPromotedAt = now
-	mp.mu.Unlock()
+
+	m.promoteMu.Lock()
+	defer m.promoteMu.Unlock()
+	held := now.Sub(m.frontSince)
+	if held < promoteMinHold {
+		return
+	}
+	if held < promoteMaxHold {
+		m.mu.RLock()
+		front := m.procs[headID]
+		m.mu.RUnlock()
+		if front != nil {
+			front.mu.Lock()
+			quiet := now.Sub(front.lastActivityAt)
+			front.mu.Unlock()
+			if quiet < promoteQuietFront {
+				return
+			}
+		}
+	}
+	m.frontSince = now
 
 	if err := m.ProcessStack.Promote(mp.id); err != nil {
 		return
@@ -1794,6 +1838,7 @@ func restoreSettings(store *workspace.Store) (Settings, bool) {
 	if saved.NewPillView != NewPillMinimized {
 		saved.NewPillView = NewPillMaximize
 	}
+	saved.AttentionTone = normalizeAttentionTone(saved.AttentionTone)
 	if len(saved.InstantStackKeywords) == 0 {
 		saved.InstantStackKeywords = DefaultSettings().InstantStackKeywords
 	}

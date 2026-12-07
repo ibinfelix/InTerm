@@ -241,6 +241,17 @@ func TestOldSettingsJSONKeepsNewDefaults(t *testing.T) {
 	if !s.AttentionSound {
 		t.Fatal("attentionSound missing from an old settings.json must default to on (DEV-012)")
 	}
+	if s.AttentionTone != DefaultAttentionTone {
+		t.Fatalf("attentionTone missing from an old settings.json must default to %q, got %q", DefaultAttentionTone, s.AttentionTone)
+	}
+	for tone, want := range map[string]string{"doorbell": "doorbell", "church-bell": DefaultAttentionTone} {
+		if err := store.SaveSettingsJSON(map[string]any{"attentionTone": tone}); err != nil {
+			t.Fatal(err)
+		}
+		if s, _ := restoreSettings(store); s.AttentionTone != want {
+			t.Fatalf("attentionTone %q must load as %q, got %q", tone, want, s.AttentionTone)
+		}
+	}
 	if s.AutoStackTimeoutMs != 2000 || s.WindowBackdrop != "mica" || s.Theme != "dark" || len(s.InstantStackKeywords) != 1 {
 		t.Fatalf("existing values must survive, got %+v", s)
 	}
@@ -311,5 +322,60 @@ func TestBellRightAfterInputIsIgnored(t *testing.T) {
 	mgr.handleChunk(mp, []byte("\x1b]9;Tests finished\x07"))
 	if u, _, _ := urgencyOf(mp); u != dsa.PriorityAwaitingDecision {
 		t.Fatalf("OSC 9 right after input must raise attention, got %v", u)
+	}
+}
+
+// FR-19 (v1.1.0 user tests): two busy pills must not trade the front several times a second.
+func TestActivityPromotionKeepsTheFrontSticky(t *testing.T) {
+	mgr, _, clk := newAttentionTestPill(t)
+	mk := func(id string) *managedProc {
+		mp := &managedProc{id: id, command: id, label: id, ring: dsa.NewRingBuffer(16), stacked: true}
+		mgr.mu.Lock()
+		mgr.procs[id] = mp
+		mgr.mu.Unlock()
+		if err := mgr.ProcessStack.Push(dsa.ProcessInfo{ID: id, Label: id}); err != nil {
+			t.Fatal(err)
+		}
+		return mp
+	}
+	a, b := mk("proc-a"), mk("proc-b")
+	if mgr.ProcessStack.HeadID() != "proc-a" {
+		t.Fatalf("setup: expected proc-a in front, got %s", mgr.ProcessStack.HeadID())
+	}
+	at := func(d time.Duration, mp *managedProc, wantFront string) {
+		t.Helper()
+		clk.advance(d - clk.now)
+		mgr.promoteOnActivity(mp)
+		if got := mgr.ProcessStack.HeadID(); got != wantFront {
+			t.Fatalf("t=%v after %s output: front = %s, want %s", d, mp.id, got, wantFront)
+		}
+	}
+	at(0, b, "proc-b")                      // first activity promotes at once
+	at(500*time.Millisecond, a, "proc-b")   // within the minimum hold
+	at(3400*time.Millisecond, b, "proc-b")  // the front keeps talking...
+	at(3500*time.Millisecond, a, "proc-b")  // ...so it keeps the front after the hold
+	at(11900*time.Millisecond, b, "proc-b") //
+	at(12*time.Second, a, "proc-a")         // but not forever
+	at(12100*time.Millisecond, b, "proc-a") // new hold
+	at(17*time.Second, b, "proc-b")         // the front went quiet: the busy pill takes over
+}
+
+// v1.1.0 user tests (D2): typing an answer and pressing Enter rang the bell again.
+func TestAnsweringAPromptDoesNotRaiseItAgain(t *testing.T) {
+	mgr, mp, _ := newAttentionTestPill(t)
+	mgr.handleChunk(mp, []byte("Preparing the release...\r\nDeploy to production? [y/N]: "))
+	if u, _, _ := urgencyOf(mp); u != dsa.PriorityAwaitingDecision {
+		t.Fatalf("setup: the prompt must raise attention, got %v", u)
+	}
+	_ = mgr.SendInput(mp.id, "y")
+	mgr.handleChunk(mp, []byte("y")) // the echo
+	_ = mgr.SendInput(mp.id, "\r")
+	mgr.handleChunk(mp, []byte("\r\nYou answered: y\r\ndeploying... 1\r\n"))
+	if u, reason, _ := urgencyOf(mp); u != dsa.PriorityRunning {
+		t.Fatalf("an answered prompt must not raise attention again, got %v %q", u, reason)
+	}
+	mgr.handleChunk(mp, []byte("Roll back? [y/N]: "))
+	if u, _, _ := urgencyOf(mp); u != dsa.PriorityAwaitingDecision {
+		t.Fatalf("a new prompt must still raise attention, got %v", u)
 	}
 }

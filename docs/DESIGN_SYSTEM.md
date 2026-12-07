@@ -1,6 +1,11 @@
 # InTerm Design System
 
-> **Status:** Approved 2026-12-05 (Sprint 14, `BL-003`, SRS v2.2 §3.1–3.2). Restyle in progress: Round 1 (top bar, pills, window controls, strip, dock) and Round 2 (modal frame and Options menu) and Round 3 (Liquid Glass material, taller dock, drag the window from empty Process Stack space). Every round is audited with `scripts/ui-shots.ps1` and `scripts/ui-perf.ps1`.
+> **Status:** Approved 2026-12-05 (Sprint 14, `BL-003`, SRS v2.2 §3.1–3.2). Applied to every surface, in Rounds 1–9 plus a final round:
+> - **Round 1:** top bar, pills, window controls, workspace strip, dock.
+> - **Round 2:** modal frame and Options menu.
+> - **Round 3:** Liquid Glass material, taller dock, drag the window from empty Process Stack space.
+> - **Rounds 4–9:** caption capsule over the DWM ghost glyphs, workspaces stack, accents.
+> - **Final round:** drawer and maximized-pill headers, tasks popover, toasts, Inspector, Safe Exit. Every round is audited with `scripts/ui-shots.ps1` and `scripts/ui-perf.ps1`.
 > **Scope:** independent of the UI technology. Tokens and rules are written as values and behaviour, not CSS. v1.x implements them in `frontend/styles/glass.css`, and any future UI must implement the same tokens.
 
 ---
@@ -188,7 +193,7 @@ The text ellipsis `…` stays as text for truncation and pending states; it isn'
 - The edge fades (BL-002) stay.
 
 ### 4.3 Window caption controls
-Options (`settings` icon) and the Windows caption glyphs float together in one squared capsule (48 px tall, `radius-lg`; its top edge at y 8 clears the DWM maximize glyph), vertically centred in the 64 px bar and 12 px from the right edge. **Keep that position and its near-opaque backing (`caption-backing`):** DWM still paints its own caption glyphs about 11–21 px from the top in the right-most ~140 px of the extended frame (guardrail 1 keeps `WS_SYSMENU` and the -1 margins), and the capsule is what hides them. It wears the buttons' glass (`gloss` + `gloss-shine` rim) over a frosted fill (`caption-backing`). The fill is about 98% opaque in the top 18 px, where the ghost glyphs fall, and fades to about 50% below. That reads as frosted glass without any `backdrop-filter`. Each button is a 34 px round glass button on hover; close turns to red glass (`#C42B1C`). The terminal cursor and selection use `accent` too.
+Options (`settings` icon) and the Windows caption glyphs float together in one squared capsule (48 px tall, `radius-lg`; its top edge at y 8 clears the DWM maximize glyph), vertically centred in the 64 px bar and 12 px from the right edge. **Keep that position and its near-opaque backing (`caption-backing`):** DWM still paints its own caption glyphs about 11–21 px from the top in the right-most ~140 px of the extended frame (guardrail 1 keeps `WS_SYSMENU` and the -1 margins), and the capsule is what hides them. It wears the buttons' glass (`gloss` + `gloss-shine` rim) over a frosted fill (`caption-backing`). The fill is about 98% opaque in the top 18 px, where the ghost glyphs fall, and fades to about 50% below. That reads as frosted glass without any `backdrop-filter`. Each button is a 34 px glass button on hover (`radius-md`); close turns to red glass (`#C42B1C`). The terminal cursor and selection use `accent` too.
 
 ### 4.4 Workspace strip
 - Left: path (mono, `text.secondary`) and a branch chip (`git-branch` icon + counts, colored only by meaning: staged `status.running`, modified `status.attention`, untracked `text.tertiary`).
@@ -282,6 +287,7 @@ Efficiency is a product requirement, not a polish item. Measured with `scripts/u
 | `before` | 39.9% / 527 MB | 62.5% / 701 MB | ≈25% / ≈47% |
 | `round-1` | 13.4% / 397 MB | 19.1% / 413 MB | **≈0** / **≈4%** |
 | `round-2` (Aero gloss) | 17.4% / 400 MB | 17.0% / 377 MB | **≈0** / **≈2%** (within noise of an empty page) |
+| `s14-final` (Liquid Glass, every surface) | 16.4% / 432 MB | — | **≈1%** / — (idle; run-to-run spread 14.5–19.9%) |
 
 Round 1 meets both budgets: idle is indistinguishable from an empty page, and a waiting pill costs about a tenth of the baseline.
 

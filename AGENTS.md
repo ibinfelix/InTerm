@@ -28,7 +28,7 @@ Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per 
 | SRS revision | `v2.3` | One revision per minor release that adds or changes FRs. |
 | Milestone | `M6` | One per minor release (`M6` = v1.1, `M7` = v1.2). Split as `M6A`/`M6B` if large. |
 | Sprint | `Sprint 9` (`S9`) | 1–3 per milestone, each with an Exit Gate. |
-| Fix stage | `FS7` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
+| Fix stage | `FS8` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
 | Requirement | `FR-23` | Added only via an SRS revision. |
 | Deviation | `DEV-013` | Only for genuine divergences from the current SRS. |
 | Backlog | `BL-001` | Unscheduled ideas (`docs/BACKLOG.md`). |
@@ -74,7 +74,7 @@ Maintain `CHANGELOG.md` in the repository root as the cross-session audit trail.
 
 ### Current Status
 - **v1.0.0 released** (tag `v1.0.0` → `79564d6`): Milestones `M1`–`M5` (`FR-1`–`FR-17`) and Fix Stages `FS0`–`FS5`.
-- **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9`–`Sprint 13` are done; `Sprint 14` (M6C: UI design rework, `BL-003`) is next and always last before the release gate. `FS6` ships with 1.1.0. `94/94` Go `-race` tests pass across `internal/agentsetup`, `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
+- **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9`–`Sprint 13` are done. `Sprint 14` (M6C: UI design rework, `BL-003`, per `docs/DESIGN_SYSTEM.md`) is done. The release gate is next: run the manual user tests in `docs/USER_TESTS_1.1.0.md` with the sandbox from `scripts/user-test.ps1`. `FS6` ships with 1.1.0. `96/96` Go `-race` tests pass across `internal/agentsetup`, `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
 - Deviations `DEV-001`–`DEV-012` are in `docs/DEVIATIONS.md` (`DEV-012`: FR-6 attention bell, `attentionSound` setting, S14; `DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11; `DEV-010`: FR-22 caller identity falls back to process ancestry because pwsh 7 starts native commands outside the pill's job, S12; `DEV-011`: InTerm offers to register its MCP server and Claude hook with installed agents, first-launch toast + Options button, S13). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
 
 ### Build, Test & Hot-Reload Commands (Windows PowerShell 5.1)

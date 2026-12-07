@@ -38,6 +38,7 @@ const settings = {
   theme,
   flashTaskbarOnAttention: true,
   attentionSound: true,
+  attentionTone: "pure-tap",
   newPillView: "maximize",
   agentSetupPrompted: surface !== "agent-toast",
 };
@@ -188,6 +189,7 @@ const SURFACES: Record<string, () => Promise<void> | void> = {
   collision: () => emit("collision:detected", { command: "npm run dev", forceStack: false, existingLabel: "npm run dev", match: { kind: "COMMAND", existingProcessId: "proc-1", key: "npm run dev" } }),
   "agent-toast": () => undefined, // shown by main.ts because agentSetupPrompted is false
   workspaces: () => document.getElementById("btn-workspaces")?.click(),
+  tasks: () => document.getElementById("chip-all-tasks")?.click(),
   dock: () => {
     const input = document.getElementById("dock-input") as HTMLInputElement | null;
     if (!input) return;

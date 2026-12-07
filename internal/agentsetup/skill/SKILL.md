@@ -37,7 +37,7 @@ If unsure, use a pill: the cost is one extra call, and the user can watch it.
 **A build, test run or script (finishes):**
 1. `run_in_pill` with `command` and a short `label` (e.g. `"go test -race"`).
 2. `wait_for_pill` with `until: "exit"` and `timeout_ms` sized to the job (max 600000). If it times out, call it again; the pill keeps running.
-3. `pill_status` for the exit code, then `read_pill_output` (`lines` 80–200) for the result or the failure.
+3. Right away, `read_pill_output` (`lines` 80–200) for the result or the failure; the exit code is in the `wait_for_pill` result. Do it in the same turn: InTerm can be set to dismiss finished pills after 3 s, and then the output is gone. For a log you need in full, or several jobs waited on in parallel, add `2>&1 | Tee-Object -FilePath <log>` to the command and read the file.
 4. On success, `kill_pill` to clear the finished pill from the bar (if InTerm already dismissed it, "no pill with id" is fine). On failure, leave it so the user can read it, and say which pill failed.
 
 **Typing into a pill you started** (a prompt, a dev-server shortcut): `send_pill_input` with `text` and `press_enter`.
