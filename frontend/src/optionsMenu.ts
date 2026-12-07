@@ -56,6 +56,12 @@ export class OptionsMenu {
     if (this.openState) this.renderBookmarksSection();
   }
 
+  /** Options footer: "InTerm v1.1.0" (BL-009). */
+  public setVersion(version: string | undefined): void {
+    const el = document.getElementById("opt-version");
+    if (el) el.textContent = version && version !== "dev" ? `InTerm ${version}` : "InTerm · development build";
+  }
+
   public setSettings(settings: Settings): void {
     this.settings = settings;
     if (this.openState) this.syncSettingsInputs();
@@ -244,6 +250,7 @@ export class OptionsMenu {
               ${SHORTCUTS.map(([keys, what]) => `<div class="opt-shortcut"><span class="opt-keys">${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span><span>${what}</span></div>`).join("")}
             </div>
           </section>
+          <div class="opt-footer" id="opt-version">InTerm</div>
         </div>
       </div>
     `;

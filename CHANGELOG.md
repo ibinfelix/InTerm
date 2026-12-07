@@ -6,7 +6,9 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
-> Target release: **1.1.0** (FS6 carried over from the 1.0 cycle).
+## [1.1.0] - 2026-12-07
+
+> Milestone 6 (SRS v2.2: FR-18 to FR-22), Fix Stages FS6 and FS7, release packaging (BL-009).
 
 ### Fix Stage 7 — v1.1.0 user-test findings
 #### Fixed
@@ -47,6 +49,12 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ### Milestone 6 — Release 1.1.0 gate
 #### Added
+- [M6][Release][BL-009] Release packaging (Tooling). `scripts/release.ps1 -Version X.Y.Z` runs pre-flight (on `main`, CHANGELOG section, tools), stamps the version, runs the checks (`go vet`, `go test -race`, `npm run build`), and builds `dist\InTerm-X.Y.Z\`. It then produces `InTerm-X.Y.Z-portable.zip`, `InTerm-X.Y.Z-Setup.exe` and `SHA256SUMS.txt`. It never tags or publishes.
+- [M6][Release][BL-009] Inno Setup installer `build/windows/installer/InTerm.iss`: per-user with no admin rights (`%LOCALAPPDATA%\Programs\InTerm`), a stable AppId, in-place upgrades that close a running InTerm, Windows 10 1809+ x64. If WebView2 is missing, a choice page offers to run Microsoft's signed bootstrapper (bundled, signature-checked at build time) or to open the download page. The uninstaller keeps `%APPDATA%\InTerm`, removes the unpacked ConPTY and runs `intermctl agents remove`. Before installing over an existing copy and before uninstalling, it finds InTerm and `intermctl` processes started from the install folder only (never a dev build elsewhere). It asks, warning that running pills will stop, then closes them. Found in the smoke test: uninstall left InTerm windows open and `InTerm.exe` on disk. Uninstall also removes the then-empty install folder (retried after those processes exit), and reinstalling into an existing InTerm folder no longer shows the "folder already exists" alert (`DirExistsWarning=no`).
+- [M6][Release][BL-009][FR-17] Version stamping: both exes carry `-X interm/internal/version.Version` and a Windows version resource (`build/windows/info.json`, `intermctl.info.json`, a new `intermctl.exe.manifest`; regenerated `.syso` files, InTerm's DPI manifest unchanged). The Options footer shows "InTerm v1.1.0" (`InitState.version`).
+- [M6][Release][FR-22][DEV-011] `intermctl agents remove` unregisters InTerm from Claude Code and Antigravity (MCP server, hook, skill), for the uninstaller (`cmd/intermctl/main.go`, test `TestAgentsRemove`). With `--reset-prompt` (used by the uninstaller) it also clears `agentSetupPrompted` in `settings.json`, keeping every other key. A reinstall then offers agent setup again; the smoke test found that the toast never returned after uninstall + reinstall (test `TestAgentsRemoveResetPrompt`). Options -> AI agents -> Remove doesn't reset it.
+- [M6][Release][BL-009] Public-repo documents: `README.md` (features, install, SmartScreen and WebView2 notes, AI agents, shortcuts, data, architecture, build), `THIRD_PARTY_NOTICES.md` (every linked Go module and frontend package, the bundled ConPTY and Lucide, with full license texts) and `SECURITY.md` (private reporting, the named-pipe and pill-ownership trust model). Screenshots in `docs/images/`.
+- [M6][Release] Backlog: BL-009 Release packaging (Done), BL-010 Code signing and BL-011 "Process finished" sound (Proposed).
 - [M6][Release] Added the manual user-test plan `docs/USER_TESTS_1.1.0.md`. It covers FR-1–FR-22, the active DEVs, the S14 design and v1.0 data-file loading. Added `scripts/user-test.ps1` (`setup` / `launch -Profile fresh|v1` / `clean`). It builds a sandbox with a task chain and a cycle, a git repo with a remote, helper servers, prompts and crashes, and a v1.0.0-format data profile, then launches the dev build with `APPDATA` pointed at the sandbox, so the developer's real `%APPDATA%\InTerm` is never touched.
 
 #### Verified

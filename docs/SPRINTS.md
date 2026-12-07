@@ -13,7 +13,7 @@ IDs are **global and never restart**. Each minor release maps to one milestone. 
 | Release | Status | SRS Rev | Milestone(s) | Sprints | Fix Stages | New FRs | Git Tag |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1.0.0** | Released | v2.1 | M1–M5 | S0–S8 | FS0–FS5 | FR-1–FR-17 | `v1.0.0` (`79564d6`) |
-| **1.1.0** | Release Gate *(user tests: `docs/USER_TESTS_1.1.0.md`)* | v2.2 *(approved)* | M6 (A/B/C) | S9–S14 | FS6 *(carried over)*, FS7+ | FR-18–FR-22 | — |
+| **1.1.0** | Released 2026-12-07 *(user tests: `docs/USER_TESTS_1.1.0.md`)* | v2.2 *(approved)* | M6 (A/B/C) | S9–S14 | FS6 *(carried over)*, FS7+ | FR-18–FR-22 | — |
 
 ### Versioning Rules (SemVer)
 | Change | Bump |

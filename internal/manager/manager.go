@@ -13,6 +13,7 @@ import (
 
 	"interm/internal/dsa"
 	"interm/internal/pty"
+	"interm/internal/version"
 	"interm/internal/workspace"
 )
 
@@ -279,6 +280,7 @@ func (m *Manager) GetInitState() InitState {
 		Processes: m.listProcessPayloadsLocked(),
 		History:   hist,
 		Settings:  m.settings,
+		Version:   version.String(),
 		Workspace: WorkspaceState{
 			Info:             m.wsInfo,
 			Git:              m.gitStatus,

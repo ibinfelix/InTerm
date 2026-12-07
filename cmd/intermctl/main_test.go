@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"interm/internal/agentsetup"
 	"interm/internal/control"
 	"interm/internal/manager"
+	"interm/internal/workspace"
 )
 
 func TestBuildRequestFromArgs(t *testing.T) {
@@ -59,5 +61,65 @@ func TestUsageErrorsAndNotInInterm(t *testing.T) {
 	}
 	if code := run([]string{"--help"}, nil, &out, &errOut); code != exitOK {
 		t.Fatalf("--help must succeed, got %d", code)
+	}
+}
+
+// BL-009: the uninstaller runs `intermctl agents remove`.
+func TestAgentsRemove(t *testing.T) {
+	old := removeAgents
+	t.Cleanup(func() { removeAgents = old })
+	calls := 0
+	removeAgents = func() agentsetup.Status {
+		calls++
+		return agentsetup.Status{Claude: agentsetup.AgentStatus{Installed: true}}
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"agents", "remove"}, strings.NewReader(""), &out, &errOut); code != exitOK || calls != 1 {
+		t.Fatalf("agents remove: code %d calls %d stderr %q", code, calls, errOut.String())
+	}
+	if !strings.Contains(out.String(), "Claude Code: InTerm removed") || strings.Contains(out.String(), "Antigravity") {
+		t.Fatalf("unexpected output %q", out.String())
+	}
+
+	removeAgents = func() agentsetup.Status {
+		return agentsetup.Status{Antigravity: agentsetup.AgentStatus{Installed: true, Error: "agy mcp remove: boom"}}
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"agents", "remove"}, strings.NewReader(""), &out, &errOut); code != exitError || !strings.Contains(errOut.String(), "boom") {
+		t.Fatalf("a failed removal must report it: code %d stderr %q", code, errOut.String())
+	}
+	if code := run([]string{"agents"}, strings.NewReader(""), &out, &errOut); code != exitUsage {
+		t.Fatalf("agents without remove must be a usage error, got %d", code)
+	}
+}
+
+// Smoke test: after uninstall + reinstall the first-launch agent toast never came back, because
+// agentSetupPrompted survives in %APPDATA%\InTerm. The uninstaller's --reset-prompt clears it.
+func TestAgentsRemoveResetPrompt(t *testing.T) {
+	oldRemove, oldStore := removeAgents, settingsStore
+	t.Cleanup(func() { removeAgents, settingsStore = oldRemove, oldStore })
+	removeAgents = func() agentsetup.Status { return agentsetup.Status{} }
+	store := workspace.NewStore(t.TempDir())
+	settingsStore = func() *workspace.Store { return store }
+	if err := store.SaveSettingsJSON(map[string]any{"theme": "dark", "agentSetupPrompted": true}); err != nil {
+		t.Fatal(err)
+	}
+	load := func() map[string]any {
+		var m map[string]any
+		if _, err := store.LoadSettingsJSON(&m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"agents", "remove"}, strings.NewReader(""), &out, &errOut); code != exitOK || load()["agentSetupPrompted"] != true {
+		t.Fatalf("without --reset-prompt the flag must stay set (Options -> Remove), code %d", code)
+	}
+	if code := run([]string{"agents", "remove", "--reset-prompt"}, strings.NewReader(""), &out, &errOut); code != exitOK {
+		t.Fatalf("code %d, stderr %q", code, errOut.String())
+	}
+	if m := load(); m["agentSetupPrompted"] != false || m["theme"] != "dark" {
+		t.Fatalf("expected the flag cleared and other keys kept, got %v", m)
 	}
 }

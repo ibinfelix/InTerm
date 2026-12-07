@@ -145,4 +145,5 @@ type InitState struct {
 	History   []string              `json:"history"`
 	Settings  Settings              `json:"settings"`
 	Workspace WorkspaceState        `json:"workspace"`
+	Version   string                `json:"version"` // "v1.1.0", or "dev" for unstamped builds (BL-009)
 }

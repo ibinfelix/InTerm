@@ -238,6 +238,7 @@ export interface AllDSAStats {
 }
 
 export interface InitState {
+  version?: string; // "v1.1.0", or "dev" (BL-009)
   cwd: string;
   shell: ShellResolution;
   processes: ProcessStatePayload[];

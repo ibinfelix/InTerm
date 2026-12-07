@@ -519,3 +519,12 @@ body[data-theme="light"] .opt-select option {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* Options footer: version (BL-009) */
+.opt-footer {
+  padding: var(--space-2) 0 var(--space-1);
+  color: var(--text-muted);
+  font: var(--fs-caption, 12px) / 1.4 var(--font-ui);
+  text-align: center;
+  user-select: text;
+}

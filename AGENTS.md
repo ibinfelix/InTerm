@@ -24,10 +24,10 @@ Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per 
 ### Naming & Versioning (IDs are global and never restart)
 | Kind | Next ID | Rule |
 | :--- | :--- | :--- |
-| Release | `1.1.0` | SemVer: new FRs → minor; fix stages only → patch; breaking `%APPDATA%/InTerm/*.json` or architecture change → major. Git tag `vX.Y.Z`. |
+| Release | `1.1.1` / `1.2.0` | SemVer: new FRs → minor; fix stages only → patch; breaking `%APPDATA%/InTerm/*.json` or architecture change → major. Git tag `vX.Y.Z`. |
 | SRS revision | `v2.3` | One revision per minor release that adds or changes FRs. |
-| Milestone | `M6` | One per minor release (`M6` = v1.1, `M7` = v1.2). Split as `M6A`/`M6B` if large. |
-| Sprint | `Sprint 9` (`S9`) | 1–3 per milestone, each with an Exit Gate. |
+| Milestone | `M7` | One per minor release (`M6` = v1.1, `M7` = v1.2). Split as `M6A`/`M6B` if large. |
+| Sprint | `Sprint 15` (`S15`) | 1–3 per milestone, each with an Exit Gate. |
 | Fix stage | `FS8` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
 | Requirement | `FR-23` | Added only via an SRS revision. |
 | Deviation | `DEV-013` | Only for genuine divergences from the current SRS. |
@@ -74,7 +74,7 @@ Maintain `CHANGELOG.md` in the repository root as the cross-session audit trail.
 
 ### Current Status
 - **v1.0.0 released** (tag `v1.0.0` → `79564d6`): Milestones `M1`–`M5` (`FR-1`–`FR-17`) and Fix Stages `FS0`–`FS5`.
-- **v1.1.0 in progress** (Milestone `M6`, SRS v2.2 approved). `Sprint 9`–`Sprint 13` are done. `Sprint 14` (M6C: UI design rework, `BL-003`, per `docs/DESIGN_SYSTEM.md`) is done. The release gate is next: run the manual user tests in `docs/USER_TESTS_1.1.0.md` with the sandbox from `scripts/user-test.ps1`. `FS6` ships with 1.1.0. `96/96` Go `-race` tests pass across `internal/agentsetup`, `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
+- **v1.1.0 released 2026-12-07** (Milestone `M6`, SRS v2.2; tag `v1.1.0`; built with `scripts/release.ps1`: installer + portable zip; winget ID `ibinfelix.InTerm`). `Sprint 9`–`Sprint 13` are done. `Sprint 14` (M6C: UI design rework, `BL-003`, per `docs/DESIGN_SYSTEM.md`) is done. The release gate passed on 2026-12-07 (user tests in `docs/USER_TESTS_1.1.0.md`, fixes in `FS7`). Release packaging (`BL-009`) is done. Next: triage `BL-010`–`BL-012` for a 1.1.x patch or v1.2. `FS6` ships with 1.1.0. `96/96` Go `-race` tests pass across `internal/agentsetup`, `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
 - Deviations `DEV-001`–`DEV-012` are in `docs/DEVIATIONS.md` (`DEV-012`: FR-6 attention bell, `attentionSound` setting, S14; `DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11; `DEV-010`: FR-22 caller identity falls back to process ancestry because pwsh 7 starts native commands outside the pill's job, S12; `DEV-011`: InTerm offers to register its MCP server and Claude hook with installed agents, first-launch toast + Options button, S13). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
 
 ### Build, Test & Hot-Reload Commands (Windows PowerShell 5.1)
@@ -105,6 +105,7 @@ $env:PATH = "C:\Program Files\Go\bin;$env:USERPROFILE\go\bin;$env:PATH"
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 stop
   ```
   `build`/`run`/`capture` also work from inside `InTerm.dev.exe` itself (e.g. its own Tasks popover). The script detects this and hands off to a detached WMI-created helper, because closing the dev window kills its own children (FR-9 job objects). The helper logs to `build\bin\dev-handoff.log`. `hot` must run from VS Code or the stable `InTerm.exe`. `capture` launches the dev build with `INTERM_CAPTURE_DIR=build\bin\captures` (raw pill output recorder, S10).
+- **Release build (`BL-009`):** `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release.ps1 -Version X.Y.Z` runs after the CHANGELOG cut. It stamps the version files, runs the checks, and produces `dist\` (installer, portable zip, `SHA256SUMS.txt`). It needs Inno Setup 6. Commit the stamped files in `chore(release): vX.Y.Z`. Never add AI attribution to commits.
 - **Live CSS/UI hot-reload, manual alternative (no `wails3 dev` scaffold required):**
   - Terminal 1: `cd frontend; npm run dev` (`http://127.0.0.1:5173`)
   - Terminal 2: `$env:FRONTEND_DEVSERVER_URL = "http://127.0.0.1:5173"; .\build\bin\InTerm.exe`

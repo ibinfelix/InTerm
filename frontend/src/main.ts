@@ -805,6 +805,7 @@ async function bootstrap(): Promise<void> {
       applyAppearance(state.settings, mainTerm, pool);
       attentionTone = toneOf(state.settings);
       optionsMenu.setState(state.settings, state.workspace?.bookmarks ?? [], state.cwd);
+      optionsMenu.setVersion(state.version);
     }
     if (state.workspace) {
       workspaceBar.setWorkspace(state.workspace);

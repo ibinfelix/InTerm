@@ -18,10 +18,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"interm/internal/agentsetup"
 	"interm/internal/control"
 	"interm/internal/dsa"
 	"interm/internal/manager"
 	"interm/internal/version"
+	"interm/internal/workspace"
 )
 
 // Exit codes.
@@ -51,6 +53,9 @@ Usage:
   intermctl attention [--clear] [--reason TEXT]    mark (or clear) this pill as waiting for the user
   intermctl attention --hook                       same, for agent hooks: reads the hook's JSON from
                                                    stdin, never fails (e.g. a Claude Code Notification hook)
+  intermctl agents remove [--reset-prompt]         unregister InTerm from Claude Code and Antigravity
+                                                   (MCP server, hook, skill); the uninstaller runs it with
+                                                   --reset-prompt so a reinstall offers setup again
   intermctl --version                              print the version
   intermctl mcp                                    run the InTerm MCP server over stdio, for AI agents:
                                                    claude mcp add --scope user interm -- intermctl mcp
@@ -71,7 +76,7 @@ type args struct {
 var valueFlags = map[string]bool{"status": true, "port": true, "cwd": true, "lines": true, "until": true,
 	"pattern": true, "timeout": true, "label": true, "reason": true}
 
-var boolFlags = map[string]bool{"json": true, "enter": true, "help": true, "clear": true, "hook": true, "version": true}
+var boolFlags = map[string]bool{"json": true, "enter": true, "help": true, "clear": true, "hook": true, "version": true, "reset-prompt": true}
 
 // parseArgs accepts flags anywhere (--k v, --k=v); "--" ends flag parsing.
 func parseArgs(in []string) (args, error) {
@@ -154,6 +159,8 @@ func run(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitOK
 	case cmd == "attention" && a.flags["hook"] != "":
 		return hookAttention(stdin, a.flags["clear"] != "", stderr)
+	case cmd == "agents":
+		return agentsCommand(rest, a.flags["reset-prompt"] != "", stdout, stderr)
 	}
 
 	method, params, err := buildRequest(cmd, rest, a)
@@ -383,4 +390,54 @@ func hookAttention(stdin io.Reader, clear bool, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "intermctl attention: %v\n", err)
 	}
 	return exitOK
+}
+
+// removeAgents undoes InTerm's agent setup (DEV-011). A variable so tests never touch the real agent configs.
+var removeAgents = func() agentsetup.Status { return agentsetup.New().Uninstall() }
+
+// agentsCommand runs `intermctl agents remove` (BL-009): the uninstaller calls it so Claude Code and
+// Antigravity are not left with an MCP server, hook and skill pointing at a deleted intermctl.exe.
+func agentsCommand(rest []string, resetPrompt bool, stdout, stderr io.Writer) int {
+	if len(rest) != 1 || rest[0] != "remove" {
+		fmt.Fprintln(stderr, "intermctl: usage: intermctl agents remove [--reset-prompt]")
+		return exitUsage
+	}
+	st := removeAgents()
+	if resetPrompt {
+		// The uninstall undid the setup, so the next install's first launch offers it again (DEV-011).
+		if err := resetAgentPrompt(settingsStore()); err != nil {
+			fmt.Fprintf(stderr, "intermctl: settings.json: %v\n", err)
+		}
+	}
+	failed := false
+	for _, ag := range []struct {
+		name string
+		s    agentsetup.AgentStatus
+	}{{"Claude Code", st.Claude}, {"Antigravity", st.Antigravity}} {
+		switch {
+		case ag.s.Error != "":
+			failed = true
+			fmt.Fprintf(stderr, "intermctl: %s: %s\n", ag.name, ag.s.Error)
+		case ag.s.Installed:
+			fmt.Fprintf(stdout, "%s: InTerm removed\n", ag.name)
+		}
+	}
+	if failed {
+		return exitError
+	}
+	return exitOK
+}
+
+// settingsStore is InTerm's %APPDATA%\InTerm store. A variable so tests use a temp dir.
+var settingsStore = func() *workspace.Store { return workspace.NewStore("") }
+
+// resetAgentPrompt clears agentSetupPrompted in settings.json and keeps every other key as it is.
+func resetAgentPrompt(store *workspace.Store) error {
+	var raw map[string]any
+	ok, err := store.LoadSettingsJSON(&raw)
+	if err != nil || !ok || raw["agentSetupPrompted"] != true {
+		return err
+	}
+	raw["agentSetupPrompted"] = false
+	return store.SaveSettingsJSON(raw)
 }
