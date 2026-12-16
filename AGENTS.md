@@ -2,7 +2,7 @@
 > For both Claude Code and Antigravity which are used together on this project
 
 ## 1. Source of Truth
-The **latest SRS revision** in `docs/` (`docs/SRS_Interm_v2.x.md`, currently **`v2.2`**, approved 2026-12-03) is the authoritative specification for **InTerm**. Older revisions are frozen history.
+The **latest SRS revision** in `docs/` (`docs/SRS_Interm_v2.x.md`, currently **`v2.2`**, approved 2026-12-03) is the authoritative specification for **InTerm**. **`v2.3`** (the v2.0 Rust parity port) is a **draft** pending developer approval. It becomes authoritative for the `Refactor/Rust` branch once approved (Sprint 15, deliverable 0). Older revisions are frozen history.
 - **Read the latest SRS, `docs/SPRINTS.md`, `CHANGELOG.md`, `docs/DEVIATIONS.md`, and `docs/BACKLOG.md` first** at the start of every session to align on requirements, the active milestone, current progress, approved spec changes, and pending ideas.
 - **Do not invent features** outside the current SRS revision, and do not silently drop or simplify any Functional Requirement (`FR-1` through the highest FR in the current revision).
 - If a requirement is ambiguous, blocked by a Windows/Wails v3 constraint, or explicitly changed by the developer, pause to confirm the trade-off and **log the divergence in `docs/DEVIATIONS.md`** (`DEV-013+`).
@@ -24,14 +24,14 @@ Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per 
 ### Naming & Versioning (IDs are global and never restart)
 | Kind | Next ID | Rule |
 | :--- | :--- | :--- |
-| Release | `1.1.1` / `1.2.0` | SemVer: new FRs → minor; fix stages only → patch; breaking `%APPDATA%/InTerm/*.json` or architecture change → major. Git tag `vX.Y.Z`. |
-| SRS revision | `v2.3` | One revision per minor release that adds or changes FRs. |
-| Milestone | `M7` | One per minor release (`M6` = v1.1, `M7` = v1.2). Split as `M6A`/`M6B` if large. |
-| Sprint | `Sprint 15` (`S15`) | 1–3 per milestone, each with an Exit Gate. |
+| Release | `1.1.1` / `2.0.0` | SemVer: new FRs → minor; fix stages only → patch; breaking `%APPDATA%/InTerm/*.json` or architecture change → major. Git tag `vX.Y.Z`. The Rust port is `2.0.0`. |
+| SRS revision | `v2.4` | One revision per release that adds or changes FRs (`v2.3` = 2.0.0 draft). |
+| Milestone | `M8` | One per minor or major release (`M6` = v1.1, `M7` = v2.0). Split as `M6A`/`M6B` if large. |
+| Sprint | `Sprint 20` (`S20`) | 1–5 per milestone, each with an Exit Gate (`S15`–`S19` are planned for M7). |
 | Fix stage | `FS8` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
 | Requirement | `FR-23` | Added only via an SRS revision. |
 | Deviation | `DEV-013` | Only for genuine divergences from the current SRS. |
-| Backlog | `BL-001` | Unscheduled ideas (`docs/BACKLOG.md`). |
+| Backlog | `BL-016` | Unscheduled ideas (`docs/BACKLOG.md`). |
 
 ### Release Workflow
 1. **Plan:** Choose `BL-xxx` items → write the SRS revision → add the milestone and sprints to `docs/SPRINTS.md` §3.
@@ -75,6 +75,7 @@ Maintain `CHANGELOG.md` in the repository root as the cross-session audit trail.
 ### Current Status
 - **v1.0.0 released** (tag `v1.0.0` → `79564d6`): Milestones `M1`–`M5` (`FR-1`–`FR-17`) and Fix Stages `FS0`–`FS5`.
 - **v1.1.0 released 2026-12-07** (Milestone `M6`, SRS v2.2; tag `v1.1.0`; built with `scripts/release.ps1`: installer + portable zip; winget ID `ibinfelix.InTerm`). `Sprint 9`–`Sprint 13` are done. `Sprint 14` (M6C: UI design rework, `BL-003`, per `docs/DESIGN_SYSTEM.md`) is done. The release gate passed on 2026-12-07 (user tests in `docs/USER_TESTS_1.1.0.md`, fixes in `FS7`). Release packaging (`BL-009`) is done. Next: triage `BL-010`–`BL-012` for a 1.1.x patch or v1.2. `FS6` ships with 1.1.0. `96/96` Go `-race` tests pass across `internal/agentsetup`, `internal/control`, `internal/dsa`, `internal/manager`, `internal/pty`, `internal/workspace` and `cmd/intermctl`.
+- **v2.0.0 planned (Milestone `M7`, SRS v2.3 draft, `BL-015`, branch `Refactor/Rust`):** a Rust parity port of `FR-1`–`FR-22` for Windows 11, Linux and macOS. It uses UI-independent crates in `crates/` plus a thin Tauri 2 shell that reuses the xterm.js frontend. Sprints `S15`–`S19` are in `docs/SPRINTS.md`; the design is in `docs/superpowers/specs/2026-12-15-rust-port-design.md`. The v1.1 frozen sprint plan is in `docs/archive/SPRINTS_v1.1.md`. Until the 2.0 cut, the Go tree is the behavioral reference and the Go guardrails below still apply to it. Rust guardrails replace them at the cut.
 - Deviations `DEV-001`–`DEV-012` are in `docs/DEVIATIONS.md` (`DEV-012`: FR-6 attention bell, `attentionSound` setting, S14; `DEV-008`: OSC 7501 agent status + bundled Microsoft ConPTY in `internal/pty/conptydist/`, S10; `DEV-009`: double-click a pill to open it maximized, S11; `DEV-010`: FR-22 caller identity falls back to process ancestry because pwsh 7 starts native commands outside the pill's job, S12; `DEV-011`: InTerm offers to register its MCP server and Claude hook with installed agents, first-launch toast + Options button, S13). `DEV-002`/`003`/`004` are superseded by `FR-18`/`19`/`20` in SRS v2.2. `docs/` (SRS, sprint plan, backlog, deviations) is versioned in git.
 
 ### Build, Test & Hot-Reload Commands (Windows PowerShell 5.1)

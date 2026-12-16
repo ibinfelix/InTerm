@@ -159,3 +159,11 @@ All post-Milestone 5 fix stages are labeled consistently as **`FS0`–`FS6`** (d
 - **Reason / Trade-off:** The developer wants to hear when an agent is idle and waiting while not looking at the screen. The bell is synthesized with Web Audio (`frontend/src/sound.ts`): no sound files and no dependencies. Each bell opens its own `AudioContext` and closes it after about 1.8 s, so no audio thread runs between bells.
 - **Impact:** `frontend/src/sound.ts` (new), `topBar.ts` (`onAttentionStart` callback), `main.ts`, `optionsMenu.ts`, `api.ts`; `internal/manager/types.go` gains `AttentionSound` (missing from an older `settings.json` = on, so no format break, covered by `TestOldSettingsJSONKeepsNewDefaults`).
 - **FS7 addendum (2026-12-07, v1.1.0 user tests):** The developer rejected the struck bell ("laundry machine noises", "too big"). After five listening rounds the sound became a choice of **six tones**: Pure tap (default), Marimba roll, Small bell, Falling third, Descending trio and Doorbell. Falling intervals read as "finished", the others as "needs you". Each tone is still synthesized in `sound.ts` with no files. Depth comes from partials that decay separately, bar/tube spectra, slow beating doublets, an FM tine and mallet noise. It plays dry and close: a narrow stereo image, a 0.45 s room at 15 %, volume 50 %, and a long final note. The Options select is now *Off + the six tones*, and picking one plays it. New setting `attentionTone` (default `pure-tap`; missing or unknown → default). `attentionSound` stays the on/off switch, so a v1.0/S14 `settings.json` loads unchanged.
+
+---
+
+## v2.0.0 (Milestone 7, against SRS v2.3)
+
+> SRS v2.3 absorbs the platform parts of `DEV-008` (bundled ConPTY on Windows, §2) and `DEV-010` (ancestry fallback, `FR-22`). Their behavior continues unchanged, and both entries stay Active for the Windows specifics they describe. New 2.0 entries start at `DEV-013`. Candidates to resolve in Sprint 15: Linux window translucency, Wayland attention requests, macOS signing.
+
+*(No entries yet.)*
