@@ -84,6 +84,13 @@ If `go` is not on `PATH` in a fresh shell session:
 $env:PATH = "C:\Program Files\Go\bin;$env:USERPROFILE\go\bin;$env:PATH"
 ```
 
+- **v2.0 Rust port (`Refactor/Rust`, M7):** never touches `build\bin\InTerm*.exe`; the app builds to `target\debug\interm.exe`.
+  ```powershell
+  cargo test --workspace; cargo clippy --workspace --all-targets -- -D warnings
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 rust-run    # tauri dev (Vite + live Rust rebuild)
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev.ps1 rust-build  # npm run build + cargo build -p interm-app
+  ```
+  Linux/macOS: `scripts/dev.sh run` / `scripts/dev.sh build`. `INTERM_CONPTY=inbox` forces the Windows built-in ConPTY.
 - **Build frontend (`frontend/dist`, embedded into Go via `//go:embed all:frontend/dist`):**
   ```powershell
   Push-Location frontend; npm run build; Pop-Location

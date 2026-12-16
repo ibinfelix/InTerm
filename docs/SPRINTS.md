@@ -281,7 +281,7 @@ Reported 2026-12-15 against v1.1.0 and **deliberately deferred until after the 2
 | Item | Milestone | Scope Summary | Status | Gate Verified | Commit |
 | :---: | :---: | :--- | :---: | :---: | :---: |
 | **Docs** | M7 | SRS v2.3 draft, M7 sprint plan, BL-013–BL-015, design doc | `Done` | [ ] *(SRS approval pending)* | — |
-| **Sprint 15** | M7 | Cargo workspace, Tauri shell, CI matrix, ConPTY / backdrop / Unix PTY spikes | `Planned` | [ ] | — |
+| **Sprint 15** | M7 | Cargo workspace, Tauri shell, CI matrix, ConPTY / backdrop / Unix PTY spikes | `In Progress` (Windows gate passed 2026-12-15; Linux/macOS runs and CI pending) | [ ] | — |
 | **Sprint 16** | M7 | `interm-dsa`, `interm-pty` | `Planned` | [ ] | — |
 | **Sprint 17** | M7 | `interm-core`, Tauri bridge, `api.ts` | `Planned` | [ ] | — |
 | **Sprint 18** | M7 | `interm-workspace`, `interm-control`, `intermctl`, `interm-agentsetup` | `Planned` | [ ] | — |

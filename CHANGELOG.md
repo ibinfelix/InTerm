@@ -6,6 +6,15 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 
 ## [Unreleased]
 
+### Milestone 7 — v2.0.0 Rust Parity Port
+#### Added
+- [M7][S15][BL-015] Cargo workspace (`Cargo.toml`, `rust-toolchain.toml`, edition 2024, `unsafe_code = "deny"` outside per-OS FFI modules) with stub crates `interm-dsa`, `interm-pty`, `interm-core`, `interm-workspace`, `interm-control`, `interm-agentsetup`, `intermctl` and the Tauri 2 shell `interm-app`.
+- [M7][S15][DEV-008] Spike A, verified on Windows: `interm-pty` runs sessions through `portable-pty` on the bundled ConPTY 1.25.261109001 (`conpty_dist`, unpacked to `%LOCALAPPDATA%\InTerm\conpty\<ver>\`, `INTERM_CONPTY=inbox` opt-out). DLL search is restricted with `SetDefaultDllDirectories` + `AddDllDirectory`, because a `conpty.dll` on `PATH` (for example WezTerm's) was otherwise loaded instead. The reader answers the startup `ESC[6n` that `PSEUDOCONSOLE_INHERIT_CURSOR` sends. The OSC 7501 reply test passes on the bundled ConPTY and fails on the built-in one (`tests/osc_passthrough.rs`).
+- [M7][S15][FR-1] Spike C: shell contract in `interm-pty/src/shell.rs`. Windows: pwsh → powershell with the v1.1 `-EncodedCommand` wrapper. Unix: `$SHELL -lc`, falling back to `/bin/sh`. Both print the start sentinel and keep exit codes; paths with spaces are tested. A Unix process-group kill test is in `tests/unix_group.rs` (Linux/macOS results pending).
+- [M7][S15][BL-015] Spike bridge in `interm-app`: `get_init_state`, `execute_command`, `send_input` and `resize` with the v1.1 `pty:output` / `pty:command_done` payloads. Output before the sentinel is dropped (`output.rs`), and UTF-8 split across reads is reassembled (`utf8.rs`). `frontend/src/api.ts` now runs on both Wails and Tauri: `call()` / `api.on`, with window drag taken from the existing `app-region` CSS.
+- [M7][S15][BL-015] Spike B: `interm-app/src/backdrop.rs` applies Acrylic/Mica on Windows, vibrancy on macOS, and a solid background on Linux.
+- [M7][S15][BL-015] CI: `.github/workflows/ci.yml` (fmt, clippy and tests on Windows/Ubuntu/macOS, plus the Go reference suite). New `scripts\dev.ps1 rust-build` / `rust-run` actions and `scripts/dev.sh`.
+
 ### Milestone 7 — v2.0.0 Rust Parity Port (planning)
 #### Added
 - [M7][BL-015] Planned the 2.0 Rust parity port: `docs/SRS_Interm_v2.3.md` (draft, pending approval; revises §2, §4, §6, §7 and FR-1/6/8/9/15/16/17/20/22 for Windows, Linux and macOS, with no new FRs), Milestone 7 / Sprint 15–19 in `docs/SPRINTS.md`, and the design doc `docs/superpowers/specs/2026-12-15-rust-port-design.md` (approach: core crates + Tauri 2 shell; libghostty evaluation).
