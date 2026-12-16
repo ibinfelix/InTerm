@@ -16,6 +16,7 @@ IDs are **global and never restart**. Each minor or major release maps to one mi
 | **1.0.0** | Released | v2.1 | M1–M5 | S0–S8 | FS0–FS5 | FR-1–FR-17 | `v1.0.0` (`79564d6`) |
 | **1.1.0** | Released 2026-12-07 | v2.2 | M6 (A/B/C) | S9–S14 | FS6–FS7 | FR-18–FR-22 | `v1.1.0` |
 | **2.0.0** | Planned | v2.3 *(draft)* | M7 | S15–S19 | — | none (parity port, `BL-015`) | — |
+| **2.0.1 / 2.1.0** | Queued after 2.0 | v2.4 *(for `BL-020`)* | M8 | — | FS8 | FR-2/FR-8 revised (`BL-020`) | — |
 
 ### Versioning Rules (SemVer)
 | Change | Bump |
@@ -226,6 +227,24 @@ flowchart LR
 
 ---
 
+### Queued After 2.0 (not part of M7)
+
+Reported 2026-12-15 against v1.1.0 and **deliberately deferred until after the 2.0 cut** (developer decision). M7 ports today's behavior unchanged, including these bugs, so parity with 1.1 can still be checked. The fixes then land once in the Rust code instead of twice.
+
+#### Fix Stage 8 — Command dock & main-pane polish (first stage after 2.0.0)
+| Item | Type | Fix (root cause in [`BACKLOG.md`](./BACKLOG.md)) | Touches |
+| :---: | :---: | :--- | :--- |
+| `BL-017` | Bug | Enter runs exactly what was typed; suggestions apply only when explicitly chosen. | `frontend/src/commandDock.ts` |
+| `BL-018` | Bug | Minimum match quality in the fuzzy matcher; `clear`/`cls` recorded in history. | `crates/interm-dsa/src/command_trie.rs`, `interm-core` |
+| `BL-019` | Bug | Ellipsis + tooltip for long suggestions. | `frontend/styles/shell.css`, `commandDock.ts` |
+| `BL-016` | Bug | Extra blank lines between main-pane commands. Root cause first (needs a capture of an affected command). | `interm-core` main-pane sanitizer / frontend |
+
+**Exit Gate:** a failing test for each bug before its fix. Typing `clear` + Enter with a long `$env:PATH = …` entry in history runs `clear`. No row overflows with a 200-character history entry. A captured blank-line case renders with a single separator line. `CHANGELOG.md` gets `[FS8][BL-0xx][FR-x]`.
+
+#### Milestone 8 candidate (2.1.0, SRS v2.4)
+- `BL-020` Remove a command from suggestions (FR-2/FR-8 revision, `CommandTrie` delete + Inspector counter).
+- `BL-013` Headless libghostty-vt screen model (may also resolve `BL-016` if the cause is screen repaints).
+
 ### Decisions (resolved 2026-12-15)
 | # | Decision |
 | :---: | :--- |
@@ -233,6 +252,7 @@ flowchart LR
 | D7 | **Platforms:** Windows 11, Linux, macOS. The developer has a WSL/Linux VM and a real Mac for manual testing. |
 | D8 | **Approach A:** UI-independent core crates + thin Tauri 2 shell reusing the xterm.js frontend. GPUI later replaces only the shell and the frontend. |
 | D9 | **libghostty:** not in 2.0. A `ScreenModel` seam is added in S17; a headless libghostty-vt screen per pill is `BL-013` (2.1), and it is the planned emulation core for the GPUI front end (`BL-014`). |
+| D10 | **Dock and main-pane bugs reported 2026-12-15 (`BL-016`–`BL-020`) wait until after 2.0.** They're not fixed in 1.1.x or during M7: the bugs go in FS8, and suggestion removal goes in M8 / SRS v2.4. |
 
 <!-- Sprint template — copy per sprint:
 ### Sprint N — Milestone 7: <Title>

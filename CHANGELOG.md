@@ -9,6 +9,7 @@ All notable changes to **InTerm** are documented in this file following [Keep a 
 ### Milestone 7 — v2.0.0 Rust Parity Port (planning)
 #### Added
 - [M7][BL-015] Planned the 2.0 Rust parity port: `docs/SRS_Interm_v2.3.md` (draft, pending approval; revises §2, §4, §6, §7 and FR-1/6/8/9/15/16/17/20/22 for Windows, Linux and macOS, with no new FRs), Milestone 7 / Sprint 15–19 in `docs/SPRINTS.md`, and the design doc `docs/superpowers/specs/2026-12-15-rust-port-design.md` (approach: core crates + Tauri 2 shell; libghostty evaluation).
+- [FS8][BL-016][BL-017][BL-018][BL-019][BL-020] Logged the dock and main-pane issues reported on 2026-12-15 (blank lines between commands, Enter running an unchosen fuzzy suggestion, scattered fuzzy matches, popover overflow, removing suggestions) with root causes. They're queued after 2.0 in `docs/SPRINTS.md` (FS8, M8).
 - [M7][BL-013][BL-014] Backlog entries for a headless libghostty-vt screen model per pill (2.1) and a native GPUI front end.
 #### Changed
 - [M7] Archived the Milestone 6 sprint plan to `docs/archive/SPRINTS_v1.1.md`. `AGENTS.md` now shows the v2.0 status and the next IDs (`M8`, `S20`, `BL-016`, SRS `v2.4`). `docs/DEVIATIONS.md` gains a v2.0 section (`DEV-013+`).

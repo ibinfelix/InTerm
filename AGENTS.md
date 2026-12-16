@@ -31,7 +31,7 @@ Milestones `M1`–`M5` (`Sprint 0`–`Sprint 8`) delivered `FR-1`–`FR-17` per 
 | Fix stage | `FS8` | Bug/polish batches. Ship in a patch, or ride along in the next minor. |
 | Requirement | `FR-23` | Added only via an SRS revision. |
 | Deviation | `DEV-013` | Only for genuine divergences from the current SRS. |
-| Backlog | `BL-016` | Unscheduled ideas (`docs/BACKLOG.md`). |
+| Backlog | `BL-021` | Unscheduled ideas (`docs/BACKLOG.md`). |
 
 ### Release Workflow
 1. **Plan:** Choose `BL-xxx` items → write the SRS revision → add the milestone and sprints to `docs/SPRINTS.md` §3.
