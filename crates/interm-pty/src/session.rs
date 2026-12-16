@@ -23,14 +23,16 @@ type SharedWriter = Arc<Mutex<Box<dyn Write + Send>>>;
 
 /// A running PTY session. Output is delivered on a reader thread through the `on_chunk` callback.
 pub struct Session {
-    master: Mutex<Box<dyn MasterPty + Send>>,
+    /// `None` once [`Session::wait_closed`] has closed the pseudo console.
+    master: Mutex<Option<Box<dyn MasterPty + Send>>>,
+    reader: Mutex<Option<std::thread::JoinHandle<()>>>,
     writer: SharedWriter,
     child: Mutex<Box<dyn Child + Send + Sync>>,
     pid: Option<u32>,
 }
 
-/// Cursor position request. With `PSEUDOCONSOLE_INHERIT_CURSOR` (always set by portable-pty) conhost
-/// sends one at startup and holds the child until the host answers.
+/// Cursor position request. On Windows, `PSEUDOCONSOLE_INHERIT_CURSOR` (always set by portable-pty) makes
+/// conhost send one at startup and hold the child until the host answers.
 const DSR: &[u8] = b"\x1b[6n";
 const CPR_REPLY: &[u8] = b"\x1b[1;1R";
 
@@ -68,11 +70,12 @@ impl Session {
         let mut reader = pair.master.try_clone_reader().context("pty reader")?;
 
         let reply_writer = writer.clone();
-        std::thread::Builder::new()
+        let reader_thread = std::thread::Builder::new()
             .name("interm-pty-reader".into())
             .spawn(move || {
                 let mut buf = [0u8; 8192];
-                let mut startup_answered = false;
+                // Only conhost sends a startup query (Windows); on Unix every query belongs to the program.
+                let mut startup_answered = !cfg!(windows);
                 loop {
                     let n = match reader.read(&mut buf) {
                         Ok(0) | Err(_) => break,
@@ -105,7 +108,8 @@ impl Session {
             .context("reader thread")?;
 
         Ok(Session {
-            master: Mutex::new(pair.master),
+            master: Mutex::new(Some(pair.master)),
+            reader: Mutex::new(Some(reader_thread)),
             writer,
             child: Mutex::new(child),
             pid,
@@ -122,15 +126,19 @@ impl Session {
     }
 
     pub fn resize(&self, cols: u16, rows: u16) -> anyhow::Result<()> {
-        self.master
+        let master = self
+            .master
             .lock()
-            .map_err(|_| anyhow::anyhow!("master poisoned"))?
-            .resize(PtySize {
-                rows: rows.max(1),
-                cols: cols.max(1),
-                pixel_width: 0,
-                pixel_height: 0,
-            })
+            .map_err(|_| anyhow::anyhow!("master poisoned"))?;
+        let Some(master) = master.as_ref() else {
+            return Ok(()); // already closed
+        };
+        master.resize(PtySize {
+            rows: rows.max(1),
+            cols: cols.max(1),
+            pixel_width: 0,
+            pixel_height: 0,
+        })
     }
 
     pub fn pid(&self) -> Option<u32> {
@@ -151,6 +159,19 @@ impl Session {
             }
             std::thread::sleep(Duration::from_millis(15));
         }
+    }
+
+    /// Waits up to `d` for the child to exit, then closes the pseudo console and waits for the reader
+    /// to deliver the last output (v1.1 `runIO` order: exit, close, drain). Returns the exit code, or
+    /// `None` if the child is still running after `d`.
+    pub fn wait_closed(&self, d: Duration) -> Option<i32> {
+        let code = self.wait_timeout(d)?;
+        // Dropping the master runs ClosePseudoConsole on Windows, which ends the reader's pipe.
+        drop(self.master.lock().ok().and_then(|mut m| m.take()));
+        if let Some(handle) = self.reader.lock().ok().and_then(|mut r| r.take()) {
+            let _ = handle.join();
+        }
+        Some(code)
     }
 
     pub fn kill(&self) {

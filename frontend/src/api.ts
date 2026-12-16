@@ -46,12 +46,13 @@ function subscribe<T>(eventName: string, handler: (payload: T) => void): () => v
   };
 }
 
-// Tauri has no CSS drag regions on every platform: start a native drag from any element whose computed
-// app-region is "drag" (the same rule shell.css already gives Wails), and maximize on double-click.
+// Tauri has no CSS drag regions on every platform: start a native drag from any element marked
+// draggable in shell.css, and maximize on double-click. It reads the --wails-draggable custom property,
+// not app-region: WebKit (macOS, Linux) drops app-region, but every engine keeps custom properties.
 if (isTauri) {
   const draggable = (el: Element | null): boolean => {
     for (let e = el; e; e = e.parentElement) {
-      const r = getComputedStyle(e).getPropertyValue("app-region").trim();
+      const r = getComputedStyle(e).getPropertyValue("--wails-draggable").trim();
       if (r === "no-drag") return false;
       if (r === "drag") return true;
     }

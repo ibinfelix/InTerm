@@ -67,3 +67,28 @@ fn startup_cursor_query_is_answered() {
         "the startup cursor query must be consumed"
     );
 }
+
+#[test]
+fn wait_closed_delivers_all_output_before_returning() {
+    isolate_conpty_dir();
+    let out = Output::default();
+    let session = Session::spawn(
+        SessionOptions {
+            program: "cmd.exe".into(),
+            args: vec!["/c".into(), "for /L %i in (1,1,300) do @echo line%i".into()],
+            cwd: None,
+            env: vec![],
+            cols: 120,
+            rows: 30,
+        },
+        out.sink(),
+    )
+    .expect("spawn");
+    assert_eq!(session.wait_closed(Duration::from_secs(20)), Some(0));
+    // No sleep: once wait_closed returns, the reader has delivered everything.
+    assert!(
+        out.text().contains("line300"),
+        "tail missing: {:?}",
+        &out.text()[out.text().len().saturating_sub(200)..]
+    );
+}

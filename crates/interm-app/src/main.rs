@@ -17,9 +17,11 @@ fn main() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 // Spike: v1.1 defaults (acrylic, light). Settings drive this from S17.
-                if let Err(e) = backdrop::apply(&window, "acrylic", false) {
+                let applied = backdrop::apply(&window, "acrylic", false).unwrap_or_else(|e| {
                     eprintln!("backdrop: {e}");
-                }
+                    "solid"
+                });
+                app.state::<bridge::Bridge>().set_backdrop(applied);
             }
             Ok(())
         })

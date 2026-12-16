@@ -14,9 +14,7 @@ fn run(command: &str, cwd: Option<std::path::PathBuf>) -> (Output, Option<i32>) 
     let out = Output::default();
     let session =
         Session::spawn(command_options(&shell, command, cwd, 120, 30), out.sink()).expect("spawn");
-    let code = session.wait_timeout(Duration::from_secs(20));
-    // Give the reader thread a moment to deliver the last chunk.
-    std::thread::sleep(Duration::from_millis(150));
+    let code = session.wait_closed(Duration::from_secs(20));
     (out, code)
 }
 

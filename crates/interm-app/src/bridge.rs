@@ -21,6 +21,8 @@ pub struct Bridge {
     active: Mutex<Option<Arc<Session>>>,
     size: Mutex<(u16, u16)>,
     next_id: AtomicU64,
+    /// What `backdrop::apply` actually applied (`"solid"` on Linux).
+    backdrop: Mutex<&'static str>,
 }
 
 impl Bridge {
@@ -31,7 +33,13 @@ impl Bridge {
             active: Mutex::new(None),
             size: Mutex::new((120, 30)),
             next_id: AtomicU64::new(1),
+            backdrop: Mutex::new("acrylic"),
         }
+    }
+
+    /// Records the backdrop the window really got, so the frontend styles itself to match.
+    pub fn set_backdrop(&self, applied: &'static str) {
+        *self.backdrop.lock().unwrap() = applied;
     }
 }
 
@@ -60,13 +68,19 @@ pub struct ExecuteResult {
     error: Option<String>,
 }
 
-/// v1.1 `DefaultSettings()` (`internal/manager/types.go`).
-fn default_settings() -> Value {
+/// v1.1 `DefaultSettings()` (`internal/manager/types.go`), with `windowBackdrop` set to what the window
+/// actually got: `"solid"` when nothing was applied (Linux), `"acrylic"` for macOS vibrancy.
+fn settings_with_backdrop(applied: &str) -> Value {
+    let backdrop = match applied {
+        "solid" => "solid",
+        "mica" => "mica",
+        _ => "acrylic",
+    };
     json!({
         "exitPillMode": "persistent",
         "autoStackTimeoutMs": 1500,
         "instantStackKeywords": ["claude", "npm run dev", "pnpm dev", "dotnet watch", "vite", "uvicorn"],
-        "windowBackdrop": "acrylic",
+        "windowBackdrop": backdrop,
         "theme": "light",
         "flashTaskbarOnAttention": true,
         "attentionSound": true,
@@ -85,7 +99,7 @@ pub fn get_init_state(bridge: State<'_, Bridge>) -> Value {
         "shell": bridge.shell,
         "processes": [],
         "history": [],
-        "settings": default_settings(),
+        "settings": settings_with_backdrop(*bridge.backdrop.lock().unwrap()),
         "workspace": null,
     })
 }
@@ -162,13 +176,13 @@ pub fn execute_command(
 
     let started = Instant::now();
     std::thread::spawn(move || {
+        // Exit, close the pseudo console, then drain the reader, so every chunk is emitted before
+        // pty:command_done.
         let code = loop {
-            if let Some(code) = session.wait_timeout(Duration::from_secs(3600)) {
+            if let Some(code) = session.wait_closed(Duration::from_secs(3600)) {
                 break code;
             }
         };
-        // Let the reader thread deliver the last chunk before announcing the end.
-        std::thread::sleep(Duration::from_millis(50));
         let _ = app.emit(
             "pty:command_done",
             CommandDonePayload {
@@ -199,5 +213,26 @@ pub fn resize(bridge: State<'_, Bridge>, target_id: String, cols: u16, rows: u16
     *bridge.size.lock().unwrap() = (cols, rows);
     if let Some(s) = bridge.active.lock().unwrap().as_ref() {
         let _ = s.resize(cols, rows);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_report_the_backdrop_actually_applied() {
+        // Linux applies nothing: the frontend must paint its opaque "solid" background.
+        assert_eq!(settings_with_backdrop("solid")["windowBackdrop"], "solid");
+        assert_eq!(settings_with_backdrop("mica")["windowBackdrop"], "mica");
+        assert_eq!(
+            settings_with_backdrop("acrylic")["windowBackdrop"],
+            "acrylic"
+        );
+        // macOS vibrancy uses the translucent glass styling, same as acrylic.
+        assert_eq!(
+            settings_with_backdrop("vibrancy")["windowBackdrop"],
+            "acrylic"
+        );
     }
 }
