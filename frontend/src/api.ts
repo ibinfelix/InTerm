@@ -1,6 +1,69 @@
-import { Call, Clipboard, Events, Window } from "@wailsio/runtime";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
+// v2.0 (M7): the same frontend runs on the Wails v1.1 backend and the Tauri 2 shell. Every call goes
+// through call()/api.on so the rest of the UI never knows which runtime it is on.
+export const isTauri = "__TAURI_INTERNALS__" in window;
 
 const SVC = "interm/internal/manager.Manager";
+
+type WailsRuntime = typeof import("@wailsio/runtime");
+// Loaded only under Wails: importing it also installs the Wails drag and window handlers.
+const wails: Promise<WailsRuntime> | null = isTauri ? null : import("@wailsio/runtime");
+
+function snake(method: string): string {
+  // GetDSAStats -> get_dsa_stats, GetHighestPriorityProcessID -> get_highest_priority_process_id
+  return method
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .toLowerCase();
+}
+
+/**
+ * Calls a backend method by its Go name. Wails passes arguments by position, so `args` must list
+ * them in the Go parameter order; Tauri passes them by name (camelCase keys map to snake_case).
+ */
+export async function call<T>(method: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (isTauri) return invoke<T>(snake(method), args);
+  const rt = await wails!;
+  return rt.Call.ByName(`${SVC}.${method}`, ...Object.values(args)) as Promise<T>;
+}
+
+function subscribe<T>(eventName: string, handler: (payload: T) => void): () => void {
+  let off: (() => void) | null = null;
+  let cancelled = false;
+  const ready: Promise<() => void> = isTauri
+    ? listen<T>(eventName, (ev) => handler(ev.payload))
+    : wails!.then((rt) => rt.Events.On(eventName, (ev) => handler(unwrapEvent<T>(ev))));
+  void ready.then((fn) => {
+    if (cancelled) fn();
+    else off = fn;
+  });
+  return () => {
+    cancelled = true;
+    off?.();
+  };
+}
+
+// Tauri has no CSS drag regions on every platform: start a native drag from any element whose computed
+// app-region is "drag" (the same rule shell.css already gives Wails), and maximize on double-click.
+if (isTauri) {
+  const draggable = (el: Element | null): boolean => {
+    for (let e = el; e; e = e.parentElement) {
+      const r = getComputedStyle(e).getPropertyValue("app-region").trim();
+      if (r === "no-drag") return false;
+      if (r === "drag") return true;
+    }
+    return false;
+  };
+  document.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || !draggable(ev.target as Element)) return;
+    ev.preventDefault();
+    const win = getCurrentWindow();
+    void (ev.detail === 2 ? win.toggleMaximize() : win.startDragging());
+  });
+}
 
 export interface ShellResolution {
   path: string;
@@ -275,8 +338,10 @@ export function unwrapEvent<T>(ev: { data?: unknown }): T {
 export async function copyToClipboard(text: string): Promise<void> {
   if (!text) return;
   try {
-    await Clipboard.SetText(text);
-    return;
+    if (wails) {
+      await (await wails).Clipboard.SetText(text);
+      return;
+    }
   } catch {
     // Fall back to Web Clipboard API
   }
@@ -289,8 +354,10 @@ export async function copyToClipboard(text: string): Promise<void> {
 
 export async function readFromClipboard(): Promise<string> {
   try {
-    const t = await Clipboard.Text();
-    if (typeof t === "string") return t;
+    if (wails) {
+      const t = await (await wails).Clipboard.Text();
+      if (typeof t === "string") return t;
+    }
   } catch {
     // Fall back to Web Clipboard API
   }
@@ -302,69 +369,73 @@ export async function readFromClipboard(): Promise<string> {
 }
 
 export const api = {
-  getInitState: (): Promise<InitState> => Call.ByName(`${SVC}.GetInitState`),
+  getInitState: (): Promise<InitState> => call("GetInitState"),
   executeCommand: (command: string, forceStack = false): Promise<ExecuteResult> =>
-    Call.ByName(`${SVC}.ExecuteCommand`, command, forceStack),
+    call("ExecuteCommand", { command, forceStack }),
   executeCommandBypassCollision: (command: string, forceStack = false): Promise<ExecuteResult> =>
-    Call.ByName(`${SVC}.ExecuteCommandBypassCollision`, command, forceStack),
+    call("ExecuteCommandBypassCollision", { command, forceStack }),
   searchCommands: (query: string, limit = 5): Promise<SearchResult> =>
-    Call.ByName(`${SVC}.SearchCommands`, query, limit),
+    call("SearchCommands", { query, limit }),
   completePath: (input: string, limit = 6): Promise<PathCompletionResult> =>
-    Call.ByName(`${SVC}.CompletePath`, input, limit),
+    call("CompletePath", { input, limit }),
   getLastOutput: (targetId: string, maxLines = 15): Promise<string> =>
-    Call.ByName(`${SVC}.GetLastOutput`, targetId, maxLines),
+    call("GetLastOutput", { targetId, maxLines }),
   getHighestPriorityProcessID: (): Promise<string> =>
-    Call.ByName(`${SVC}.GetHighestPriorityProcessID`),
-  getDSAStats: (): Promise<AllDSAStats> => Call.ByName(`${SVC}.GetDSAStats`),
+    call("GetHighestPriorityProcessID"),
+  getDSAStats: (): Promise<AllDSAStats> => call("GetDSAStats"),
   sendInput: (targetId: string, data: string): Promise<void> =>
-    Call.ByName(`${SVC}.SendInput`, targetId, data),
+    call("SendInput", { targetId, data }),
   resize: (targetId: string, cols: number, rows: number): Promise<void> =>
-    Call.ByName(`${SVC}.Resize`, targetId, cols, rows),
+    call("Resize", { targetId, cols, rows }),
   changeDirectory: (target: string): Promise<void> =>
-    Call.ByName(`${SVC}.ChangeDirectory`, target),
+    call("ChangeDirectory", { target }),
   restartProcess: (processId: string): Promise<ExecuteResult> =>
-    Call.ByName(`${SVC}.RestartProcess`, processId),
+    call("RestartProcess", { processId }),
   killOrDismissProcess: (processId: string): Promise<boolean> =>
-    Call.ByName(`${SVC}.KillOrDismissProcess`, processId),
+    call("KillOrDismissProcess", { processId }),
   dismissProcess: (processId: string): Promise<boolean> =>
-    Call.ByName(`${SVC}.DismissProcess`, processId),
+    call("DismissProcess", { processId }),
   reorderProcess: (sourceId: string, targetId: string, after: boolean): Promise<string[]> =>
-    Call.ByName(`${SVC}.ReorderProcess`, sourceId, targetId, after),
-  killAllAndExit: (): Promise<void> => Call.ByName(`${SVC}.KillAllAndExit`),
-  getSettings: (): Promise<Settings> => Call.ByName(`${SVC}.GetSettings`),
-  appVersion: (): Promise<string> => Call.ByName(`${SVC}.AppVersion`),
-  agentSetupStatus: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.AgentSetupStatus`),
-  setUpAgents: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.SetUpAgents`),
-  removeAgentSetup: (): Promise<AgentSetupStatus> => Call.ByName(`${SVC}.RemoveAgentSetup`),
+    call("ReorderProcess", { sourceId, targetId, after }),
+  killAllAndExit: (): Promise<void> => call("KillAllAndExit"),
+  getSettings: (): Promise<Settings> => call("GetSettings"),
+  appVersion: (): Promise<string> => call("AppVersion"),
+  agentSetupStatus: (): Promise<AgentSetupStatus> => call("AgentSetupStatus"),
+  setUpAgents: (): Promise<AgentSetupStatus> => call("SetUpAgents"),
+  removeAgentSetup: (): Promise<AgentSetupStatus> => call("RemoveAgentSetup"),
   updateSettings: (next: Settings): Promise<Settings> =>
-    Call.ByName(`${SVC}.UpdateSettings`, next),
+    call("UpdateSettings", { next }),
 
   // Milestone 5: Workspace intelligence, VS Code tasks, quick-actions & bookmarks
-  getWorkspaceState: (): Promise<WorkspaceState> => Call.ByName(`${SVC}.GetWorkspaceState`),
+  getWorkspaceState: (): Promise<WorkspaceState> => call("GetWorkspaceState"),
   runVSCodeTask: (label: string, forceStack = false): Promise<ExecuteResult> =>
-    Call.ByName(`${SVC}.RunVSCodeTask`, label, forceStack),
-  openInVSCode: (): Promise<void> => Call.ByName(`${SVC}.OpenInVSCode`),
-  openInExplorer: (): Promise<void> => Call.ByName(`${SVC}.OpenInExplorer`),
+    call("RunVSCodeTask", { label, forceStack }),
+  openInVSCode: (): Promise<void> => call("OpenInVSCode"),
+  openInExplorer: (): Promise<void> => call("OpenInExplorer"),
   bookmarkCurrentWorkspace: (customName = ""): Promise<WorkspaceBookmark[]> =>
-    Call.ByName(`${SVC}.BookmarkCurrentWorkspace`, customName),
+    call("BookmarkCurrentWorkspace", { customName }),
   pickAndBookmarkWorkspace: (): Promise<WorkspaceBookmark[]> =>
-    Call.ByName(`${SVC}.PickAndBookmarkWorkspace`),
+    call("PickAndBookmarkWorkspace"),
   renameWorkspace: (path: string, newName: string): Promise<WorkspaceBookmark[]> =>
-    Call.ByName(`${SVC}.RenameWorkspace`, path, newName),
+    call("RenameWorkspace", { path, newName }),
   removeWorkspace: (path: string): Promise<WorkspaceBookmark[]> =>
-    Call.ByName(`${SVC}.RemoveWorkspace`, path),
+    call("RemoveWorkspace", { path }),
   switchWorkspace: (path: string): Promise<void> =>
-    Call.ByName(`${SVC}.SwitchWorkspace`, path),
+    call("SwitchWorkspace", { path }),
   openWorkspaceInNewWindow: (path: string): Promise<void> =>
-    Call.ByName(`${SVC}.OpenWorkspaceInNewWindow`, path),
+    call("OpenWorkspaceInNewWindow", { path }),
 
   // Window controls for the frameless window
-  minimize: () => Window.Minimise(),
-  toggleMaximize: () => Window.ToggleMaximise(),
-  isMaximized: (): Promise<boolean> => Window.IsMaximised(),
-  closeWindow: () => Window.Close(),
+  minimize: async () =>
+    isTauri ? getCurrentWindow().minimize() : (await wails!).Window.Minimise(),
+  toggleMaximize: async () =>
+    isTauri ? getCurrentWindow().toggleMaximize() : (await wails!).Window.ToggleMaximise(),
+  isMaximized: async (): Promise<boolean> =>
+    isTauri ? getCurrentWindow().isMaximized() : (await wails!).Window.IsMaximised(),
+  closeWindow: async () =>
+    isTauri ? getCurrentWindow().close() : (await wails!).Window.Close(),
 
   // Event subscription helper
   on: <T>(eventName: string, handler: (payload: T) => void): (() => void) =>
-    Events.On(eventName, (ev) => handler(unwrapEvent<T>(ev))),
+    subscribe(eventName, handler),
 };
