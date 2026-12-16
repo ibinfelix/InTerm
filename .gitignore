@@ -31,3 +31,6 @@ Thumbs.db
 
 # S14 UI audit screenshots (scripts/ui-shots.ps1)
 /build/ui-shots/
+
+# Rust build output
+/target/

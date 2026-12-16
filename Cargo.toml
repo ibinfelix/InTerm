@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/interm-dsa",
+    "crates/interm-pty",
+    "crates/interm-core",
+    "crates/interm-workspace",
+    "crates/interm-control",
+    "crates/interm-agentsetup",
+    "crates/intermctl",
+    # "crates/interm-app", # enabled in S15 Task 4
+]
+
+[workspace.package]
+version = "2.0.0-dev"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/ibinfelix/InTerm"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
