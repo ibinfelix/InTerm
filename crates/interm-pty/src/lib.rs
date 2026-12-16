@@ -4,5 +4,9 @@
 pub mod conpty_dist;
 mod os;
 mod session;
+mod shell;
 
 pub use session::{Session, SessionOptions};
+#[cfg(unix)]
+pub use shell::resolve_shell_from;
+pub use shell::{START_SENTINEL, ShellResolution, command_options, resolve_shell};
