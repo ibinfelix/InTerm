@@ -8,7 +8,7 @@ members = [
     "crates/interm-control",
     "crates/interm-agentsetup",
     "crates/intermctl",
-    # "crates/interm-app", # enabled in S15 Task 4
+    "crates/interm-app",
 ]
 
 [workspace.package]

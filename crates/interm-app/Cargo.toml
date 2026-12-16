@@ -1,0 +1,19 @@
+[package]
+name = "interm-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "InTerm desktop shell (Tauri 2)"
+
+[lib]
+name = "interm_app"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+interm-pty = { version = "2.0.0-dev", path = "../interm-pty" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = "2.13.1"
