@@ -29,7 +29,7 @@
 #>
 param(
   [Parameter(Position = 0)]
-  [ValidateSet("stop", "build", "launch", "run", "hot", "capture", "promote")]
+  [ValidateSet("stop", "build", "launch", "run", "hot", "capture", "promote", "rust-build", "rust-run")]
   [string]$Mode = "run",
   [string]$Version = "1.1.0-rc.1"
 )
@@ -57,6 +57,12 @@ function Test-InsideDevInstance {
     $id = [int]$p.ParentProcessId
   }
   return $false
+}
+
+# v2.0 (M7) Tauri dev loop: refuse inside InTerm.dev.exe rather than hand off, like "hot" (tauri dev needs
+# a visible console). Output goes to target\debug\interm.exe and never touches build\bin\InTerm*.exe.
+if ($Mode -in @("rust-build", "rust-run") -and (Test-InsideDevInstance)) {
+  throw "'$Mode' can't run from inside InTerm.dev.exe. Run it from VS Code or the stable InTerm.exe."
 }
 
 if ($Mode -in @("build", "run", "capture", "hot") -and (Test-InsideDevInstance)) {
@@ -185,6 +191,16 @@ function Invoke-Promote {
 }
 
 switch ($Mode) {
+  "rust-build" {
+    Build-Frontend
+    Write-Step "Building target\debug\interm.exe (cargo build -p interm-app)"
+    Invoke-Native "Cargo build" { cargo build -p interm-app }
+  }
+  "rust-run" {
+    Write-Step "Starting tauri dev (Vite + target\debug\interm.exe)"
+    Push-Location (Join-Path $Root "crates\interm-app")
+    try { Invoke-Native "tauri dev" { & (Join-Path $Root "frontend\node_modules\.bin\tauri.cmd") dev } } finally { Pop-Location }
+  }
   "promote" {
     Invoke-Promote
   }
