@@ -1,0 +1,3 @@
+# Vendored Microsoft ConPTY embedded into interm-pty with include_bytes! (DEV-008); the root rules ignore *.dll / *.exe.
+!conpty.dll
+!OpenConsole.exe
